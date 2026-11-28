@@ -4,6 +4,7 @@
 
 pub mod ids;
 pub mod tag;
+pub mod tag_registry;
 pub mod localized_string;
 pub mod origin;
 pub mod version;
