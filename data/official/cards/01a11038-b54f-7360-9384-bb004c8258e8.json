@@ -5,25 +5,10 @@
     "zh-CN": "瓦尔特"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "starrail"
-    },
-    {
-      "namespace": "rarity",
-      "value": "5"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "attribute",
-      "value": "imaginary"
-    },
-    {
-      "namespace": "fate",
-      "value": "nihility"
-    }
+    "f770207e-6742-5eba-8e87-42e2948abd37",
+    "dddf81c1-3a58-52b6-b0c0-0222e2588489",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "8f7600d4-53b1-5945-9516-735f9e824070",
+    "28305d7a-2acb-55f1-b633-7c82faac4b59"
   ]
 }

@@ -5,25 +5,10 @@
     "zh-CN": "彦卿"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "starrail"
-    },
-    {
-      "namespace": "rarity",
-      "value": "5"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "attribute",
-      "value": "cryo"
-    },
-    {
-      "namespace": "fate",
-      "value": "the_hunt"
-    }
+    "f770207e-6742-5eba-8e87-42e2948abd37",
+    "dddf81c1-3a58-52b6-b0c0-0222e2588489",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "d2a5716e-2c7c-5988-a87a-fd0c1757dbec",
+    "27ffeafb-0afa-53e5-953c-9303afbfb878"
   ]
 }

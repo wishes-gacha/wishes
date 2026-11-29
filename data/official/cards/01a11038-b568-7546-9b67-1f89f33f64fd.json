@@ -5,21 +5,9 @@
     "zh-CN": "讨龙英杰谭"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "genshin"
-    },
-    {
-      "namespace": "rarity",
-      "value": "3"
-    },
-    {
-      "namespace": "type",
-      "value": "weapon"
-    },
-    {
-      "namespace": "profession",
-      "value": "catalyst"
-    }
+    "caf9eec5-35d2-5464-938c-ea4a15b10705",
+    "673e76e0-54a2-525d-b7c1-6ce4bdeac10a",
+    "c009861a-7e99-5e7b-8679-46b3f845db5e",
+    "cb36ad78-f70c-553d-9d85-e615a0be43ca"
   ]
 }

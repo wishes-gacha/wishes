@@ -5,25 +5,10 @@
     "zh-CN": "遐蝶"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "starrail"
-    },
-    {
-      "namespace": "rarity",
-      "value": "5"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "attribute",
-      "value": "quantum"
-    },
-    {
-      "namespace": "fate",
-      "value": "remembrance"
-    }
+    "f770207e-6742-5eba-8e87-42e2948abd37",
+    "dddf81c1-3a58-52b6-b0c0-0222e2588489",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "654b6ac2-577a-5b6f-bc47-1b5941d2b096",
+    "422402f2-3f19-5821-9904-3a518e00dde1"
   ]
 }

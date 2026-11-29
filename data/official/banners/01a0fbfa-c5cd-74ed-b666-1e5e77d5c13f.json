@@ -8,13 +8,7 @@
   "logic_id": "01a0fbfa-c5cb-73e8-a665-d217e756e148",
   "state_scope": "banner",
   "tags": [
-    {
-      "namespace": "game",
-      "value": "starrail"
-    },
-    {
-      "namespace": "event",
-      "value": "up"
-    }
+    "f770207e-6742-5eba-8e87-42e2948abd37",
+    "2ea0c51d-d106-5a5b-b97f-6a08499ec315"
   ]
 }

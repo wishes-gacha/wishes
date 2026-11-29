@@ -5,25 +5,10 @@
     "zh-CN": "火花"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "starrail"
-    },
-    {
-      "namespace": "rarity",
-      "value": "5"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "attribute",
-      "value": "pyro"
-    },
-    {
-      "namespace": "fate",
-      "value": "elation"
-    }
+    "f770207e-6742-5eba-8e87-42e2948abd37",
+    "dddf81c1-3a58-52b6-b0c0-0222e2588489",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "d4185f11-bfc6-5168-8a88-513c7f751533",
+    "302a5c36-ee3b-5286-81e7-0e28269a34f3"
   ]
 }

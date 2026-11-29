@@ -5,25 +5,10 @@
     "zh-CN": "莫娜"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "genshin"
-    },
-    {
-      "namespace": "rarity",
-      "value": "5"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "profession",
-      "value": "catalyst"
-    },
-    {
-      "namespace": "attribute",
-      "value": "hydro"
-    }
+    "caf9eec5-35d2-5464-938c-ea4a15b10705",
+    "dddf81c1-3a58-52b6-b0c0-0222e2588489",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "cb36ad78-f70c-553d-9d85-e615a0be43ca",
+    "64351dd2-9d12-56ec-81e1-1509bce39c20"
   ]
 }

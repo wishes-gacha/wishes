@@ -9,27 +9,15 @@
       {
         "type": "tag_all",
         "tags": [
-          {
-            "namespace": "game",
-            "value": "genshin"
-          },
-          {
-            "namespace": "rarity",
-            "value": "3"
-          }
+          "caf9eec5-35d2-5464-938c-ea4a15b10705",
+          "673e76e0-54a2-525d-b7c1-6ce4bdeac10a"
         ]
       },
       {
         "type": "tag_all",
         "tags": [
-          {
-            "namespace": "game",
-            "value": "genshin"
-          },
-          {
-            "namespace": "rarity",
-            "value": "4"
-          }
+          "caf9eec5-35d2-5464-938c-ea4a15b10705",
+          "b06e7e59-0c44-5ec2-aa89-d1063b9fc4d4"
         ]
       },
       {
@@ -49,7 +37,7 @@
     ]
   },
   "event_groups": {
-    "up": {
+    "2ea0c51d-d106-5a5b-b97f-6a08499ec315": {
       "conditions": [
         {
           "type": "include_ids",
@@ -62,7 +50,7 @@
         }
       ]
     },
-    "standard": {
+    "5cd9dd53-f91f-5a10-95ba-5e7ee18f2a82": {
       "conditions": [
         {
           "type": "all"
@@ -80,13 +68,7 @@
     }
   },
   "tags": [
-    {
-      "namespace": "event",
-      "value": "up"
-    },
-    {
-      "namespace": "game",
-      "value": "genshin"
-    }
+    "2ea0c51d-d106-5a5b-b97f-6a08499ec315",
+    "caf9eec5-35d2-5464-938c-ea4a15b10705"
   ]
 }

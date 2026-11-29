@@ -5,21 +5,9 @@
     "zh-CN": "调和"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "starrail"
-    },
-    {
-      "namespace": "rarity",
-      "value": "3"
-    },
-    {
-      "namespace": "type",
-      "value": "light_cone"
-    },
-    {
-      "namespace": "fate",
-      "value": "harmony"
-    }
+    "f770207e-6742-5eba-8e87-42e2948abd37",
+    "673e76e0-54a2-525d-b7c1-6ce4bdeac10a",
+    "5ac41478-7d15-5a2c-a8fc-7004d89b2f64",
+    "7ff57400-6102-5c7a-9b04-8e15669d100d"
   ]
 }

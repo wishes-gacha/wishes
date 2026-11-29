@@ -5,25 +5,10 @@
     "zh-CN": "流萤"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "starrail"
-    },
-    {
-      "namespace": "rarity",
-      "value": "5"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "attribute",
-      "value": "physical"
-    },
-    {
-      "namespace": "fate",
-      "value": "destruction"
-    }
+    "f770207e-6742-5eba-8e87-42e2948abd37",
+    "dddf81c1-3a58-52b6-b0c0-0222e2588489",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "935cbac4-f52d-5be2-a057-3191ac8c9ce6",
+    "58a51325-4b67-539e-9e1b-6ac71ad236ca"
   ]
 }
