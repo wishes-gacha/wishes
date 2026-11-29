@@ -11,6 +11,7 @@
 //! ├── local/              # 用户数据 (从零创建 + 全部派生对象)
 //! │   ├── cards/  decks/  logics/  banners/
 //! │   └── assets/{cards,decks,banners}/
+//! │   └── tag_registry.json   # 用户自定义的标签 (v3 起)
 //! └── packs/              # 导入的拓展包
 //!     └── <pack-name>/
 //!         ├── pack.zip     # 原始 zip (备份, 不参与运行时)
@@ -74,6 +75,12 @@ impl DataPaths {
     /// 用户数据目录.
     pub fn local(&self) -> PathBuf {
         self.root.join(LOCAL_DIR)
+    }
+
+    /// 用户标签注册表文件 (`data/local/tag_registry.json`).
+    pub fn tag_registry(&self) -> PathBuf {
+        self.local()
+            .join(crate::domain::tag_registry::TAG_REGISTRY_FILE_NAME)
     }
 
     /// 拓展包存放目录.
@@ -176,6 +183,10 @@ mod tests {
         assert_eq!(paths.official(), PathBuf::from("/data/official"));
         assert_eq!(paths.local(), PathBuf::from("/data/local"));
         assert_eq!(paths.packs(), PathBuf::from("/data/packs"));
+        assert_eq!(
+            paths.tag_registry(),
+            PathBuf::from("/data/local/tag_registry.json")
+        );
         assert_eq!(paths.pack("genshin"), PathBuf::from("/data/packs/genshin"));
         assert_eq!(
             paths.pack_zip("genshin"),
