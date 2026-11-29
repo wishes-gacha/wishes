@@ -5,25 +5,10 @@
     "zh-CN": "三月七"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "starrail"
-    },
-    {
-      "namespace": "rarity",
-      "value": "4"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "attribute",
-      "value": "cryo"
-    },
-    {
-      "namespace": "fate",
-      "value": "preservation"
-    }
+    "f770207e-6742-5eba-8e87-42e2948abd37",
+    "b06e7e59-0c44-5ec2-aa89-d1063b9fc4d4",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "d2a5716e-2c7c-5988-a87a-fd0c1757dbec",
+    "b5847735-8de9-535b-a364-e06a8818257c"
   ]
 }

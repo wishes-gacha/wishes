@@ -5,25 +5,10 @@
     "zh-CN": "行秋"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "genshin"
-    },
-    {
-      "namespace": "rarity",
-      "value": "4"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "profession",
-      "value": "sword"
-    },
-    {
-      "namespace": "attribute",
-      "value": "hydro"
-    }
+    "caf9eec5-35d2-5464-938c-ea4a15b10705",
+    "b06e7e59-0c44-5ec2-aa89-d1063b9fc4d4",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "50f6e98d-2387-5a99-88d6-5772a88f50e1",
+    "64351dd2-9d12-56ec-81e1-1509bce39c20"
   ]
 }

@@ -14,20 +14,16 @@
 use std::{collections::HashSet, path::PathBuf, sync::Arc};
 use dashmap::DashMap;
 use super::tag_index::TagIndex;
-use crate::{
-    domain::{
-        ids::GlobalId, card::TaggedCard, deck::TaggedDeck, banner::TaggedBanner,
-        logic::{
+use crate::domain::{
+        banner::TaggedBanner, card::TaggedCard, deck::TaggedDeck, ids::GlobalId, logic::{
             builtins::hardcoded::{
                 genshin::GenshinCharacterUpLogic,
                 starrail::StarrailCharacterUpLogic
             },
             definition::TaggedLogicDefinition,
             executor::{HardcodedExecutor, RuleExecutor}
-        },
-        tag::{EventTag, Tag}
-    }
-};
+        }, tag::EventTag, tag_registry::TagId
+    };
 
 /// 分叉索引.
 /// 
@@ -270,7 +266,7 @@ impl CardRegistry {
             self.clear_ref_override_if_target(source, id);
         }
 
-        let tags: Vec<Tag> = card.tags.iter().cloned().collect();
+        let tags: Vec<TagId> = card.tags.iter().cloned().collect();
         self.tag_index.insert(id, &tags);
         self.storage.insert(id, Arc::new(card));
 
@@ -453,7 +449,7 @@ impl DeckRegistry {
             }
         }
 
-        let tags: Vec<Tag> = deck.tags.iter().cloned().collect();
+        let tags: Vec<TagId> = deck.tags.iter().cloned().collect();
         self.tag_index.insert(id, &tags);
         self.storage.insert(id, Arc::new(deck));
 
@@ -623,7 +619,7 @@ impl BannerRegistry {
             .or_default()
             .insert(id);
 
-        let tags: Vec<Tag> = banner.tags.iter().cloned().collect();
+        let tags: Vec<TagId> = banner.tags.iter().cloned().collect();
         self.tag_index.insert(id, &tags);
         self.storage.insert(id, Arc::new(banner));
 
@@ -844,7 +840,7 @@ impl LogicRegistry {
             }
         }
 
-        let tags: Vec<Tag> = def.tags.iter().cloned().collect();
+        let tags: Vec<TagId> = def.tags.iter().cloned().collect();
         self.tag_index.insert(id, &tags);
         self.storage.insert(id, Arc::new(def));
 
@@ -910,7 +906,7 @@ impl LogicRegistry {
     }
 
     /// 获取指定硬编码执行器可能输出的所有标签组合 (用于加载器进行标签覆盖性测试).
-    pub fn hardcoded_possible_output_combinations(&self, name: &str) -> Option<Vec<(Vec<Tag>, Vec<EventTag>)>> {
+    pub fn hardcoded_possible_output_combinations(&self, name: &str) -> Option<Vec<(Vec<TagId>, Vec<EventTag>)>> {
         self.hardcoded_executors
             .get(name)
             .map(|guard| guard.value().possible_output_combinations())
@@ -920,14 +916,14 @@ impl LogicRegistry {
 
 #[cfg(test)]
 mod tests {
-    use crate::domain::{card::Card, deck::Deck, localized_string::LocalizedString, origin::Origin, tag::Tagged};
+    use crate::domain::{card::Card, deck::Deck, localized_string::LocalizedString, origin::Origin, tag::Tagged, tag_registry::tag_ids};
 
-use super::*;
+    use super::*;
     
     fn card_with_tag(content: &str) -> TaggedCard {
         let card = Card::new(LocalizedString::single("zh-CN", content));
         let mut card = Tagged::new(card);
-        card.add_tag(Tag::new("game", "genshin"));
+        card.add_tag(tag_ids::GAME_GENSHIN);
         card
     }
 
@@ -942,7 +938,7 @@ use super::*;
         assert!(registry.contains_including_shadowed(id));
         assert_eq!(registry.count(), 1);
         assert_eq!(registry.get_including_shadowed(id).unwrap().global_id, id);
-        assert_eq!(registry.tag_index.query_all(&[Tag::new("game", "genshin")]).len(), 1);
+        assert_eq!(registry.tag_index.query_all(&[tag_ids::GAME_GENSHIN]).len(), 1);
     }
 
     #[test]

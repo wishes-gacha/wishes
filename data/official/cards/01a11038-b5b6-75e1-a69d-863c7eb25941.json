@@ -5,25 +5,10 @@
     "zh-CN": "叶洛亚"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "genshin"
-    },
-    {
-      "namespace": "rarity",
-      "value": "4"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "attribute",
-      "value": "geo"
-    },
-    {
-      "namespace": "profession",
-      "value": "polearm"
-    }
+    "caf9eec5-35d2-5464-938c-ea4a15b10705",
+    "b06e7e59-0c44-5ec2-aa89-d1063b9fc4d4",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "97022187-9aea-5be6-9610-42467f66fccd",
+    "45919032-7940-5fea-8bda-d699c99c5d1c"
   ]
 }

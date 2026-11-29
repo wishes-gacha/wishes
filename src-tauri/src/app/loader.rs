@@ -28,7 +28,7 @@ use crate::{
         banner::TaggedBanner, card::TaggedCard, deck::{EventGroupCondition, TaggedDeck}, ids::GlobalId, logic::definition::{
             LogicVariant,
             TaggedLogicDefinition
-        }, origin::Origin, version::DataVersion
+        }, origin::Origin, tag_registry::{TagId, TagRegistry}, version::DataVersion
     }, infrastructure::registry::{
         BannerRegistry,
         CardRegistry,
@@ -36,6 +36,20 @@ use crate::{
         LogicRegistry
     }, utils::data_paths::DataPaths
 };
+
+/// 加载结果: 四类对象注册器 + 标签注册表.
+pub struct LoadedData {
+    /// 卡片注册器.
+    pub cards: CardRegistry,
+    /// 卡组注册器.
+    pub decks: DeckRegistry,
+    /// 逻辑定义注册器.
+    pub logics: LogicRegistry,
+    /// 卡池注册器.
+    pub banners: BannerRegistry,
+    /// 标签注册表 (内置 + 用户).
+    pub tags: TagRegistry,
+}
 
 /// 加载器.
 /// 所有方法均为静态风格.
@@ -53,17 +67,28 @@ impl Loader {
         Self {}
     }
 
-    /// 按数据格式 v2 的目录布局加载**全部**数据.
+    /// 按数据格式 v3 的目录布局加载**全部**数据.
     /// 
     /// # 流程
     /// 1. 校验 `data/version.json`.
-    /// 2. 依次加载 official / local / packs 的卡片、卡组、逻辑、卡池.
+    /// 2. 读取 `data/local/tag_registry.json`, 与内置标签合并为 `TagRegistry`.
+    /// 3. 依次加载 official / local / packs 的卡片、卡组、逻辑、卡池, 并逐个校验标签.
     /// 
     /// # 错误
-    /// 版本不符、Id 重复、引用缺失、标签覆盖不足等都会返回错误.
-    pub fn load_all(&self, paths: &DataPaths) -> Result<(CardRegistry, DeckRegistry, LogicRegistry, BannerRegistry)> {
+    /// 版本不符、Id 重复、标签未注册、活动组键不属于 `event` 命名空间、
+    /// 引用缺失、标签覆盖不足等都会返回错误.
+    pub fn load_all(&self, paths: &DataPaths) -> Result<LoadedData> {
         DataVersion::load_and_verify(paths.root())
             .with_context(|| format!("数据格式版本校验失败 - dir: {}", paths.root().display()))?;
+
+        // 0. 标签注册表: 内置标签 + 用户标签
+        let tag_registry = TagRegistry::load(&paths.local())
+            .with_context(|| format!("标签注册表加载失败 - dir: {}", paths.local().display()))?;
+        tracing::info!(
+            tags = tag_registry.tag_count(),
+            namespaces = tag_registry.namespace_count(),
+            "标签注册表已加载"
+        );
 
         // 1. 卡片
         let card_registry = CardRegistry::new();
@@ -72,6 +97,7 @@ impl Loader {
             let card: TaggedCard = Self::read_json(path, "Card")?;
             Self::bind_origin(&card.origin, origin, card.global_id, "Card", path)?;
             Self::check_unique(&mut seen_cards, card.global_id, "Card", path)?;
+            Self::check_object_tags(&tag_registry, &card.tags, "Card", card.global_id, path)?;
 
             let id = card.global_id;
             card_registry.insert(card);
@@ -86,7 +112,9 @@ impl Loader {
             let deck: TaggedDeck = Self::read_json(path, "Deck")?;
             Self::bind_origin(&deck.origin, origin, deck.global_id, "Deck", path)?;
             Self::check_unique(&mut seen_decks, deck.global_id, "Deck", path)?;
-            Self::check_unsupported_event_conditions(&deck, path)?;
+            Self::check_object_tags(&tag_registry, &deck.tags, "Deck", deck.global_id, path)?;
+            Self::check_deck_tags(&tag_registry, &deck, path)?;
+            Self::check_unsupported_event_conditions(&deck, &tag_registry, path)?;
 
             let id = deck.global_id;
             deck_registry.insert(deck);
@@ -134,7 +162,13 @@ impl Loader {
             Ok(())
         })?;
 
-        Ok((card_registry, deck_registry, logic_registry, banner_registry))
+        Ok(LoadedData {
+            cards: card_registry,
+            decks: deck_registry,
+            logics: logic_registry,
+            banners: banner_registry,
+            tags: tag_registry,
+        })
     }
 
     /// 遍历全部数据来源 (`official` / `local` / `packs/*`) 中某类对象的目录.
@@ -229,9 +263,35 @@ impl Loader {
         Ok(())
     }
 
+    /// 校验对象顶层 `tags` 中的标签 Id 均已注册.
+    fn check_object_tags(
+        registry: &TagRegistry,
+        tags: &HashSet<TagId>,
+        kind: &str,
+        id: GlobalId,
+        path: &Path,
+    ) -> Result<()> {
+        let context = format!("{} {} - file: {}", kind, id, path.display());
+        crate::app::validation::check_tag_ids(registry, tags.iter(), &context)
+    }
+
+    /// 校验卡组的成员规则与活动组 (标签 Id 已注册, 活动组键属于 `event` 命名空间).
+    fn check_deck_tags(registry: &TagRegistry, deck: &TaggedDeck, path: &Path) -> Result<()> {
+        let context = format!("Deck {} - file: {}", deck.global_id, path.display());
+        crate::app::validation::check_deck(registry, deck, &context)
+    }
+
     /// 卡组中暂时不允许出现尚未支持的 `IncludeGroups` / `ExcludeGroups`.
-    fn check_unsupported_event_conditions(deck: &TaggedDeck, path: &Path) -> Result<()> {
+    fn check_unsupported_event_conditions(
+        deck: &TaggedDeck,
+        registry: &TagRegistry,
+        path: &Path
+    ) -> Result<()> {
         for (event_tag, group) in &deck.event_groups {
+            let event_name = registry
+                .get_tag(event_tag.0)
+                .map(|tag| tag.value)
+                .unwrap_or_else(|| event_tag.0.to_hyphenated());
             for cond in &group.conditions {
                 match cond {
                     // IncludeIds 执行时会与 Deck::members 取交集, 自动过滤不存在 id
@@ -239,8 +299,8 @@ impl Loader {
                     EventGroupCondition::IncludeGroups { .. } |
                     EventGroupCondition::ExcludeGroups { .. } => {
                         anyhow::bail!(
-                            "Deck {} 的 EventGroup {:?} 使用了未支持的 IncludeGroups/ExcludeGroups - file: {}",
-                            deck.global_id, event_tag, path.display()
+                            "Deck {} 的 EventGroup {} 使用了未支持的 IncludeGroups/ExcludeGroups - file: {}",
+                            deck.global_id, event_name, path.display()
                         )
                     }
                     _ => {},
@@ -317,230 +377,4 @@ impl Loader {
 
         Ok(())
     }
-
-    // /// 从指定目录及其子目录加载所有 JSON 文件作为卡片定义, 注册至 `CardRegistry` 并返回.
-    // /// 
-    // /// # 校验
-    // /// - 每个卡片的 Id 必须唯一.
-    // /// - 若发现重复 Id 则返回错误.
-    // pub fn load_cards_from_dir(&self, dir_path: &Path) -> Result<CardRegistry> {
-    //     let card_registry = CardRegistry::new();
-    //     let mut max_id = 0;
-
-    //     for entry in WalkDir::new(dir_path)
-    //         .into_iter()
-    //         .filter_map(|e| e.ok())
-    //         .filter(|e| e.path().extension().and_then(|s| s.to_str()) == Some("json"))
-    //     {
-    //         let path = entry.path();
-    //         let data = fs::read_to_string(path)
-    //             .with_context(|| format!("无法读取 Card 定义文件 - file: {}", path.display()))?;
-    //         let tagged_card: TaggedCard = serde_json::from_str(&data)
-    //             .with_context(|| format!("解析 Card 文件中的 JSON 数据失败 - file: {}", path.display()))?;
-
-    //         let id = tagged_card.id;                    // id 唯一性检查
-    //         if card_registry.contains(id) {
-    //             anyhow::bail!("重复声明的 Card Id `{}` - file: {}", id.0, path.display())
-    //         }
-
-    //         if id.0 > max_id {                          // 获取最大 Id
-    //             max_id = id.0;
-    //         }
-
-    //         let tags: Vec<_> = tagged_card.tags.iter().cloned().collect();
-    //         card_registry.tag_index().insert(id, &tags);
-    //         card_registry.insert(tagged_card);
-    //         card_registry.insert_path(id, path.to_path_buf());
-    //     }
-
-    //     card_registry.reset_id(max_id);
-
-    //     Ok(card_registry)
-    // }
-
-    // /// 从指定目录及其子目录加载所有 JSON 文件作为卡组定义, 注册至 `DeckRegistry` 并返回.
-    // /// 
-    // /// # 校验
-    // /// - 卡组 Id 唯一.
-    // /// - 不会检查引用的卡片是否存在, 因为 members 和 event_groups 动态计算时自动过滤不存在卡片
-    // pub fn load_decks_from_dir(&self, dir_path: &Path) -> Result<DeckRegistry> {
-    //     let deck_registry = DeckRegistry::new();
-    //     let mut max_id = 0;
-
-    //     for entry in WalkDir::new(dir_path)
-    //         .into_iter()
-    //         .filter_map(|e| e.ok())
-    //         .filter(|e| e.path().extension().and_then(|s| s.to_str()) == Some("json"))
-    //     {
-    //         let path = entry.path();
-    //         let data = fs::read_to_string(path)
-    //             .with_context(|| format!("无法读取 Deck 定义文件 - file: {}", path.display()))?;
-    //         let tagged_deck: TaggedDeck = serde_json::from_str(&data)
-    //             .with_context(|| format!("解析 Deck 文件中的 JSON 数据失败 - file: {}", path.display()))?;
-
-    //         let id = tagged_deck.id;                // id 唯一性检查
-    //         if deck_registry.contains(id) {
-    //             anyhow::bail!("重复声明的 Deck Id `{}` - file: {}", id.0, path.display())
-    //         }
-
-    //         if id.0 > max_id {
-    //             max_id = id.0;
-    //         }
-
-    //         // Deck.members 现在改为动态规则, 自动过滤不存在 Id
-    //         // 故无需检查 CardId 是否存在
-            
-    //         for (event_tag, group) in &tagged_deck.event_groups {
-    //             for cond in &group.conditions {
-    //                 // 此处的检查在 IncludeGroups 和 ExcludeGroups 实现后是不需要的
-    //                 match cond {
-    //                     // IncludeIds 执行时会与 Deck::members 取交集, 自动过滤不存在 id
-    //                     // 故这里不需要检查
-    //                     EventGroupCondition::IncludeGroups { .. } |
-    //                     EventGroupCondition::ExcludeGroups { .. } => {
-    //                         anyhow::bail!(
-    //                             "Deck {} 的 EventGroup {:?} 使用了未支持的 IncludeGroups/ExcludeGroups - file: {}",
-    //                             tagged_deck.id.0, event_tag, path.display()
-    //                         )
-    //                     }
-    //                     _ => {},
-    //                 }
-    //             }
-    //         }
-
-    //         let tags: Vec<_> = tagged_deck.tags.iter().cloned().collect();
-    //         deck_registry.tag_index.insert(id, &tags);
-    //         deck_registry.insert(tagged_deck);
-    //         deck_registry.insert_path(id, path.to_path_buf());
-            
-    //     }
-
-    //     deck_registry.reset_id(max_id);
-
-    //     Ok(deck_registry)
-    // }
-
-    // /// 从指定目录及其子目录加载所有 JSON 文件作为逻辑定义, 并注册至传入的 `logic_registry`.
-    // /// 
-    // /// # 校验
-    // /// - 逻辑 Id 唯一.
-    // /// - 如果逻辑变体为 `LogicVariant::Hardcoded`, 则引用的执行器名称必须已注册.
-    // /// 
-    // /// # 注意
-    // /// 此方法需要修改传入的 `logic_registry`.
-    // pub fn load_logics_from_dir(&self, dir_path: &Path, logic_registry: &mut LogicRegistry) -> Result<()> {
-    //     for entry in WalkDir::new(dir_path)
-    //         .into_iter()
-    //         .filter_map(|e| e.ok())
-    //         .filter(|e| e.path().extension().and_then(|s| s.to_str()) == Some("json"))
-    //     {
-    //         let path = entry.path();
-    //         let data = fs::read_to_string(path)
-    //             .with_context(|| format!("无法读取 Logic 定义文件 - file: {}", path.display()))?;
-    //         let tagged_logic_def: TaggedLogicDefinition = serde_json::from_str(&data)
-    //             .with_context(|| format!("解析 Logic 文件中的 JSON 数据失败 - file: {}", path.display()))?;
-
-    //         let id = tagged_logic_def.id;        // id 唯一性检查
-    //         if logic_registry.contains_definition(id) {
-    //             anyhow::bail!("重复声明的 Logic Id `{}` - file: {}", id.0, path.display())
-    //         }
-
-    //         if let LogicVariant::Hardcoded { executor_name } = &tagged_logic_def.variant {
-    //             if !logic_registry.contains_hardcoded_executor(executor_name) {
-    //                 anyhow::bail!(
-    //                     "Logic {} 引用了未注册的硬编码执行器 (Hardcoded Executor) {} - file: {}",
-    //                     tagged_logic_def.id.0, executor_name, path.display()
-    //                 )
-    //             }
-    //         }
-            
-    //         let tags: Vec<_> = tagged_logic_def.tags.iter().cloned().collect();
-    //         logic_registry.tag_index.insert(id, &tags);
-    //         logic_registry.insert_definition(tagged_logic_def);
-    //         // 添加路径
-
-    //     }
-
-    //     Ok(())
-    // }
-
-    // /// 从指定目录及其子目录加载所有 JSON 文件作为卡池定义, 注册至 `BannerRegistry` 中并返回.
-    // /// 
-    // /// # 校验
-    // /// - 卡组 Id 唯一.
-    // /// - 引用的逻辑定义和卡组必须存在.
-    // /// - 如果逻辑为 `LogicVariant::Hardcoded`, 将检查卡组是否覆盖了所有可能的输出标签组合.
-    // pub fn load_banner_from_dir(
-    //     &self,
-    //     dir_path: &Path,
-    //     card_registry: &CardRegistry,
-    //     deck_registry: &DeckRegistry,
-    //     logic_registry: &LogicRegistry
-    // ) -> Result<BannerRegistry> {
-    //     let banner_registry = BannerRegistry::new();
-        
-    //     for entry in WalkDir::new(dir_path)
-    //         .into_iter()
-    //         .filter_map(|e| e.ok())
-    //         .filter(|e| e.path().extension().and_then(|s| s.to_str()) == Some("json"))
-    //     {
-    //         let path = entry.path();
-    //         let data = fs::read_to_string(path)
-    //             .with_context(|| format!("无法读取 Banner 定义文件 - file: {}", path.display()))?;
-    //         let tagged_banner: TaggedBanner = serde_json::from_str(&data)
-    //             .with_context(|| format!("解析 Banner 文件中的 JSON 数据失败 - file: {}", path.display()))?;
-            
-    //         let id = tagged_banner.id;              // id 唯一性检查
-    //         if banner_registry.contains(id) {
-    //             anyhow::bail!("重复声明的 Banner Id `{}` - file: {}", id.0, path.display())
-    //         }
-
-    //         // 检查 Logic
-    //         if !logic_registry.contains_definition(tagged_banner.logic_id) {
-    //             anyhow::bail!(
-    //                 "Banner {} 引用了未定义的 Logic {} - file: {}",
-    //                 tagged_banner.id.0, tagged_banner.logic_id.0, path.display()
-    //             );
-    //         }
-
-    //         // 检查 Deck
-    //         if let Some(tagged_deck) = deck_registry.get(tagged_banner.deck_id) {
-    //             let tagged_logic_def = logic_registry.get_definition(tagged_banner.logic_id).unwrap();
-    //             if let LogicVariant::Hardcoded { executor_name } = &tagged_logic_def.variant {
-    //                 let mut missing = Vec::new();
-    //                 let combos = logic_registry.hardcoded_possible_output_combinations(executor_name)
-    //                     .unwrap_or_default();
-    //                 for combo in combos {
-    //                     let candidates = tagged_deck.query_cards(card_registry, &combo.0, &combo.1);
-    //                     if candidates.is_empty() {
-    //                         missing.push(combo);
-    //                     }
-    //                 }
-    //                 if !missing.is_empty() {
-    //                     anyhow::bail!(
-    //                         "Banner {} 中的 Deck {} 缺少 Logic {} 可能输出的 Tag 组合 - file: {}\n{}",
-    //                         tagged_banner.id.0, tagged_banner.id.0, tagged_logic_def.id.0, path.display(),
-    //                         missing.iter()
-    //                             .map(|p| format!("  - {:?}", p))
-    //                             .collect::<Vec<_>>()
-    //                             .join("\n")
-    //                     );
-    //                 }
-    //             }
-
-    //             let tags: Vec<_> = tagged_banner.tags.iter().cloned().collect();
-    //             banner_registry.tag_index.insert(id, &tags);
-    //             banner_registry.insert(tagged_banner);
-    //             // 添加路径
-
-    //         } else {
-    //             anyhow::bail!(
-    //                 "Banner {} 引用了未定义的 Deck {} - file: {}",
-    //                 tagged_banner.id.0, tagged_banner.deck_id.0, path.display()
-    //             );
-    //         }
-    //     }
-
-    //     Ok(banner_registry)
-    // }
 }

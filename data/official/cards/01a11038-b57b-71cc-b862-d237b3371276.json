@@ -5,21 +5,9 @@
     "zh-CN": "昭心"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "genshin"
-    },
-    {
-      "namespace": "rarity",
-      "value": "4"
-    },
-    {
-      "namespace": "type",
-      "value": "weapon"
-    },
-    {
-      "namespace": "profession",
-      "value": "catalyst"
-    }
+    "caf9eec5-35d2-5464-938c-ea4a15b10705",
+    "b06e7e59-0c44-5ec2-aa89-d1063b9fc4d4",
+    "c009861a-7e99-5e7b-8679-46b3f845db5e",
+    "cb36ad78-f70c-553d-9d85-e615a0be43ca"
   ]
 }

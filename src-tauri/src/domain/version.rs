@@ -3,7 +3,7 @@
 //! 数据目录根部的 `version.json` 记录当前数据使用的格式版本:
 //! 
 //! ```json
-//! { "format_version": 2 }
+//! { "format_version": 3 }
 //! ```
 //! 
 //! 版本号为**整数**. 未来再次变更数据格式时, 该版本号**自增**.
@@ -12,13 +12,12 @@
 //! # 为什么不做自动迁移
 //! 
 //! 当前 `Wishes` 仍处于测试阶段, 用户数量极少, 维护 N 个历史格式的迁移链
-//! 成本远大于收益. 需要迁移本地的开发数据时, 使用 `scripts/` 下的 Python 脚本.
 
 use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 /// 当前实现支持的数据格式版本.
-pub const DATA_FORMAT_VERSION: u32 = 2;
+pub const DATA_FORMAT_VERSION: u32 = 3;
 
 /// `version.json` 的文件名.
 pub const VERSION_FILE_NAME: &str = "version.json";
@@ -84,8 +83,9 @@ impl DataVersion {
     /// 仅由数据迁移脚本的等价实现 (或测试) 使用, 运行时不会写该文件.
     pub fn save(&self, data_dir: &Path) -> Result<(), DataVersionError> {
         let path = data_dir.join(VERSION_FILE_NAME);
-        let raw = serde_json::to_string_pretty(self)
+        let mut raw = serde_json::to_string_pretty(self)
             .map_err(|e| DataVersionError::Parse { path: path.clone(), detail: e.to_string() })?;
+        raw.push('\n');         // 保持换行结尾
         std::fs::write(&path, raw).map_err(|e| DataVersionError::Read { path, detail: e.to_string() })
     }
 }
@@ -136,17 +136,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn current_version_is_v2() {
-        assert_eq!(DataVersion::current().format_version, 2);
+    fn current_version_is_v3() {
+        assert_eq!(DataVersion::current().format_version, 3);
         assert!(DataVersion::current().ensure_supported().is_ok());
     }
 
     #[test]
     fn mismatched_version_is_rejected() {
-        let v1 = DataVersion { format_version: 1 };
+        let v2 = DataVersion { format_version: 2 };
         assert!(matches!(
-            v1.ensure_supported(),
-            Err(DataVersionError::Mismatch { found: 1, expected: 2 })
+            v2.ensure_supported(),
+            Err(DataVersionError::Mismatch { found: 2, expected: 3 })
         ));
     }
 

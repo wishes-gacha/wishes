@@ -10,8 +10,14 @@
 //!   一个卡组可能被多个卡池引用, 静默改写会同时改变多个卡池的行为.
 
 use std::{cmp::Reverse, collections::HashMap, fs, path::PathBuf, sync::Arc};
+
 use anyhow::{Context, Result};
-use crate::{app::validation, domain::{deck::{Deck, EventGroup, Membership, TaggedDeck}, ids::GlobalId, localized_string::LocalizedString, origin::Origin, tag::{EventTag, Tag, Tagged}}, infrastructure::registry::{BannerRegistry, CardRegistry, DeckRegistry, LogicRegistry}, utils::{data_paths::DataPaths, path::atomic_write_json}};
+
+use crate::{
+    app::validation, domain::{
+        deck::{Deck, EventGroup, Membership, TaggedDeck}, ids::GlobalId, localized_string::LocalizedString, origin::Origin, tag::{EventTag, Tagged}, tag_registry::{TagId, TagRegistry}
+    }, infrastructure::registry::{BannerRegistry, CardRegistry, DeckRegistry, LogicRegistry}, utils::{data_paths::DataPaths, path::atomic_write_json}
+};
 
 
 /// 卡组管理器.
@@ -27,6 +33,9 @@ pub struct DeckManager {
     
     /// `LogicRegistry` 引用, 用于卡池覆盖性校验.
     logic_registry: Arc<LogicRegistry>,
+
+    /// 标签注册表引用, 用于校验标签 Id.
+    tag_registry: Arc<TagRegistry>,
     
     /// 数据目录布局.
     paths: DataPaths,
@@ -39,6 +48,7 @@ impl DeckManager {
         card_registry: Arc<CardRegistry>,
         banner_registry: Arc<BannerRegistry>,
         logic_registry: Arc<LogicRegistry>,
+        tag_registry: Arc<TagRegistry>,
         paths: DataPaths,
     ) -> Self {
         Self {
@@ -46,6 +56,7 @@ impl DeckManager {
             card_registry,
             banner_registry,
             logic_registry,
+            tag_registry,
             paths,
         }
     }
@@ -65,7 +76,7 @@ impl DeckManager {
     /// 通过标签获取筛选后的可见卡组.
     /// 
     /// **该方法目前未被正式使用**.
-    pub fn list_by_tags(&self, tags: &[Tag]) -> Vec<Arc<TaggedDeck>> {
+    pub fn list_by_tags(&self, tags: &[TagId]) -> Vec<Arc<TaggedDeck>> {
         let ids = self.deck_registry.tag_index.query_all(tags);
         ids.into_iter()
             .filter(|id| self.deck_registry.is_visible(*id))
@@ -78,7 +89,7 @@ impl DeckManager {
         name: LocalizedString,
         members: Membership,
         event_groups: HashMap<EventTag, EventGroup>,
-        tags: Vec<Tag>
+        tags: Vec<TagId>
     ) -> Result<TaggedDeck> {
         if name.is_empty() {
             anyhow::bail!("卡组名称至少需要一种非空语言");
@@ -88,6 +99,8 @@ impl DeckManager {
         deck.members = members;
         deck.event_groups = event_groups;
         let deck = Tagged::with_tags(deck, tags.into_iter().collect());
+        
+        self.validate_deck(&deck)?;
 
         let path = self.build_file_path(deck.global_id);
         atomic_write_json(&path, &deck, "Deck")?;
@@ -112,7 +125,7 @@ impl DeckManager {
         name: Option<LocalizedString>,
         members: Option<Membership>,
         event_groups: Option<HashMap<EventTag, EventGroup>>,
-        tags: Option<Vec<Tag>>,
+        tags: Option<Vec<TagId>>,
     ) -> Result<TaggedDeck> {
         let old = self.deck_registry.get_including_shadowed(id)
             .ok_or_else(|| anyhow::anyhow!("Deck {} 不存在", id))?;
@@ -130,6 +143,9 @@ impl DeckManager {
         if new_deck.name.is_empty() {
             anyhow::bail!("卡组名称至少需要一种非空语言");
         }
+
+        // 校验标签 Id 与活动组键
+        self.validate_deck(&new_deck)?;
 
         // 校验卡组更新后的数据完整性
         for banner_id in self.banner_registry.find_banners_by_deck(id) {
@@ -174,7 +190,7 @@ impl DeckManager {
         name: Option<LocalizedString>,
         members: Option<Membership>,
         event_groups: Option<HashMap<EventTag, EventGroup>>,
-        tags: Option<Vec<Tag>>
+        tags: Option<Vec<TagId>>
     ) {
         if let Some(name) = name { deck.name = name };
         if let Some(members) = members { deck.members = members };
@@ -211,6 +227,8 @@ impl DeckManager {
         if derived.name.is_empty() {
             anyhow::bail!("卡组名称至少需要一种非空语言")
         }
+
+        self.validate_deck(&derived)?;
 
         let source_id = source.global_id;
         let derived_id = derived.global_id;
@@ -274,6 +292,13 @@ impl DeckManager {
         tracing::info!(deck_id = %id.0, "删除 Deck");
 
         Ok(())
+    }
+
+    /// 校验卡组的顶层标签、成员规则与活动组.
+    fn validate_deck(&self, deck: &TaggedDeck) -> Result<()> {
+        let context = format!("Deck {}", deck.global_id);
+        validation::check_tag_ids(&self.tag_registry, deck.tags.iter(), &context)?;
+        validation::check_deck(&self.tag_registry, deck, &context)
     }
 
     /// 构建卡组配置文件的存储路径

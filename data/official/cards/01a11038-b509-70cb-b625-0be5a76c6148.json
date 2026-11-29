@@ -5,25 +5,10 @@
     "zh-CN": "停云"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "starrail"
-    },
-    {
-      "namespace": "rarity",
-      "value": "4"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "attribute",
-      "value": "electro"
-    },
-    {
-      "namespace": "fate",
-      "value": "harmony"
-    }
+    "f770207e-6742-5eba-8e87-42e2948abd37",
+    "b06e7e59-0c44-5ec2-aa89-d1063b9fc4d4",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "357b255b-6087-57e9-8de3-23ec292b9f76",
+    "7ff57400-6102-5c7a-9b04-8e15669d100d"
   ]
 }

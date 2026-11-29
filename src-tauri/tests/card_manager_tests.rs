@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use wishes_lib::domain::localized_string::LocalizedString;
 use wishes_lib::domain::tag::Tagged;
+use wishes_lib::domain::tag_registry::{TagRegistry, tag_ids};
 use wishes_lib::utils::data_paths::DataPaths;
 use wishes_lib::{
     app::admin::card_manager::CardManager,
@@ -42,6 +43,7 @@ fn create_deck_including(deck_registry: &DeckRegistry, card_ids: Vec<GlobalId>) 
 fn create_manager(card_registry: &Arc<CardRegistry>, deck_registry: &Arc<DeckRegistry>) -> CardManager {
     CardManager::new(
         card_registry.clone(),
+        Arc::new(TagRegistry::with_builtins()),
         deck_registry.clone(),
         Arc::new(OverlayRepository::open_in_memory().unwrap()),
         DataPaths::new(std::env::temp_dir()),
@@ -107,7 +109,7 @@ fn updating_official_card_forks_instead_of_mutating() {
     let mut official = Card::new(LocalizedString::single("zh-CN", "胡桃"));
     official.origin = wishes_lib::domain::origin::Origin::Official;
     let mut official = Tagged::new(official);
-    official.add_tag(wishes_lib::domain::tag::Tag::new("game", "genshin"));
+    official.add_tag(tag_ids::GAME_GENSHIN);
     let official_id = official.global_id;
     card_registry.insert(official);
 
@@ -189,6 +191,7 @@ fn forking_card_registers_ref_override_without_rewriting_deck_file() {
     let overlay_path = dir.join("overrides.db");
     let manager = CardManager::new(
         card_registry.clone(),
+        Arc::new(TagRegistry::with_builtins()),
         deck_registry.clone(),
         Arc::new(OverlayRepository::new(&overlay_path).unwrap()),
         DataPaths::new(&dir),
@@ -248,13 +251,13 @@ fn created_card_is_written_with_global_id_filename() {
 
     let manager = CardManager::new(
         card_registry.clone(),
+        Arc::new(TagRegistry::with_builtins()),
         deck_registry.clone(),
         Arc::new(OverlayRepository::open_in_memory().unwrap()),
         DataPaths::new(&dir),
     );
 
-    let mut tags = vec![wishes_lib::domain::tag::Tag::new("game", "genshin")];
-    tags.push(wishes_lib::domain::tag::Tag::new("type", "character"));
+    let tags = vec![tag_ids::GAME_GENSHIN, tag_ids::TYPE_CHARACTER];
 
     let card = manager.create_card(
         LocalizedString::single("zh-CN", "新卡片"),
@@ -387,6 +390,7 @@ fn deleting_fork_removes_ref_override() {
 
     let manager = CardManager::new(
         card_registry.clone(),
+        Arc::new(TagRegistry::with_builtins()),
         deck_registry.clone(),
         Arc::new(OverlayRepository::open_in_memory().unwrap()),
         DataPaths::new(&dir),
@@ -431,6 +435,7 @@ fn toggling_shadow_updates_ref_override() {
 
     let manager = CardManager::new(
         card_registry.clone(),
+        Arc::new(TagRegistry::with_builtins()),
         deck_registry.clone(),
         Arc::new(OverlayRepository::open_in_memory().unwrap()),
         DataPaths::new(&dir),

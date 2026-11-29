@@ -1,11 +1,11 @@
 //! # 逻辑执行结果.
 
-use crate::domain::tag::{EventTag, Tag};
+use crate::domain::{tag::EventTag, tag_registry::TagId};
 
 /// 逻辑执行结果, 包含筛选卡片所需的普通标签和活动标签条件.
 pub struct LogicResult {
     /// 普通标签 (用于 `Deck.query_cards` 的 `tags`).
-    pub tags: Vec<Tag>,
+    pub tags: Vec<TagId>,
     /// 活动标签 (用于 `Deck.query_cards` 的 `event_tags`).
     pub event_tags: Vec<EventTag>,
     // pub appointed_card: Option<GlobalId>
@@ -27,7 +27,7 @@ impl LogicResult {
     }
 
     /// 添加一个普通标签, 可链式调用.
-    pub fn with_tag(mut self, tag: Tag) -> Self {
+    pub fn with_tag(mut self, tag: TagId) -> Self {
         self.tags.push(tag);
         self
     }

@@ -14,8 +14,17 @@
 //!   官方数据与拓展包数据永远不会被改写.
 
 use std::{cmp::Reverse, fs, path::PathBuf, sync::Arc};
+
 use anyhow::{Context, Result};
-use crate::{domain::{card::{Card, TaggedCard}, deck::TaggedDeck, ids::GlobalId, localized_string::LocalizedString, origin::Origin, tag::Tag}, infrastructure::{registry::{CardRegistry, DeckRegistry}, repository::overlay_repo::{OverlayRepository, RefKind}}, utils::{data_paths::DataPaths, path::atomic_write_json}};
+
+use crate::{
+    domain::{
+        card::{Card, TaggedCard}, deck::TaggedDeck, ids::GlobalId, localized_string::LocalizedString, origin::Origin, tag_registry::{TagId, TagRegistry}
+    }, infrastructure::{
+        registry::{CardRegistry, DeckRegistry},
+        repository::overlay_repo::{OverlayRepository, RefKind}
+    }, utils::{data_paths::DataPaths, path::atomic_write_json}
+};
 
 
 /// 卡片管理器.
@@ -24,6 +33,9 @@ use crate::{domain::{card::{Card, TaggedCard}, deck::TaggedDeck, ids::GlobalId, 
 pub struct CardManager {
     /// `CardRegistry` 引用.
     card_registry: Arc<CardRegistry>,
+
+    /// 标签注册表引用, 用于校验标签 Id.
+    tag_registry: Arc<TagRegistry>,
 
     /// `DeckRegistry` 引用, 用于引用检查与分叉时的引用重定向.
     deck_registry: Arc<DeckRegistry>,
@@ -38,12 +50,14 @@ pub struct CardManager {
 impl CardManager {
     pub fn new(
         card_registry: Arc<CardRegistry>,
+        tag_registry: Arc<TagRegistry>,
         deck_registry: Arc<DeckRegistry>,
         overlay_repo: Arc<OverlayRepository>,
         paths: DataPaths,
     ) -> Self {
         Self {
             card_registry,
+            tag_registry,
             deck_registry,
             overlay_repo,
             paths,
@@ -65,24 +79,31 @@ impl CardManager {
     /// 通过标签获取筛选后的**可见**卡片的 `Arc` 引用.
     /// 
     /// **该方法目前未被正式使用**.
-    pub fn list_by_tags(&self, tags: &[Tag]) -> Vec<Arc<TaggedCard>> {
+    pub fn list_by_tags(&self, tags: &[TagId]) -> Vec<Arc<TaggedCard>> {
         let ids = self.card_registry.tag_index.query_all(tags);
         ids.into_iter()
             .filter(|id| self.card_registry.is_visible(*id))
             .filter_map(|id| self.card_registry.get_visible(id))
             .collect()
     }
-    
+
+    /// 校验标签 Id 均已在 `TagRegistry` 中注册.
+    fn validate_tags(&self, tags: &[TagId]) -> Result<()> {
+        crate::app::validation::check_tag_ids(&self.tag_registry, tags.iter(), "Card")
+    }
+
     /// 创建一个新的卡片, 写入配置文件, 并返回为 `TaggedCard`.
     /// 
     /// 新卡片 `origin = local`, 文件写入 `data/local/cards/{global_id}.json`
     /// 
     /// # 失败
     /// 若写入文件失败, 则不会创建卡片.
-    pub fn create_card(&self, content: LocalizedString, tags: Vec<Tag>, title: Option<LocalizedString>) -> Result<TaggedCard> {
+    pub fn create_card(&self, content: LocalizedString, tags: Vec<TagId>, title: Option<LocalizedString>) -> Result<TaggedCard> {
         if content.is_empty() {
             anyhow::bail!("卡片内容至少需要一种非空语言");
         }
+
+        self.validate_tags(&tags)?;
 
         let mut card = Card::new(content);
         card.title = title.filter(|t| !t.is_empty());
@@ -120,13 +141,15 @@ impl CardManager {
     pub fn update_card(&self,
         id: GlobalId,
         content: LocalizedString,
-        tags: Vec<Tag>,
+        tags: Vec<TagId>,
         title: Option<LocalizedString>,
         shadow: Option<bool>,
     ) -> Result<TaggedCard> {
         if content.is_empty() {
             anyhow::bail!("卡片内容至少需要一种非空语言");
         }
+
+        self.validate_tags(&tags)?;
         
         // 获取旧卡片信息
         let old_card = self.card_registry.get_including_shadowed(id)

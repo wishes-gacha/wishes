@@ -5,21 +5,9 @@
     "zh-CN": "沐浴龙血的剑"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "genshin"
-    },
-    {
-      "namespace": "rarity",
-      "value": "3"
-    },
-    {
-      "namespace": "type",
-      "value": "weapon"
-    },
-    {
-      "namespace": "profession",
-      "value": "sword"
-    }
+    "caf9eec5-35d2-5464-938c-ea4a15b10705",
+    "673e76e0-54a2-525d-b7c1-6ce4bdeac10a",
+    "c009861a-7e99-5e7b-8679-46b3f845db5e",
+    "50f6e98d-2387-5a99-88d6-5772a88f50e1"
   ]
 }

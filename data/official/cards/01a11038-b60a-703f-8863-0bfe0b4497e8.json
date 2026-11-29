@@ -5,25 +5,10 @@
     "zh-CN": "提纳里"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "genshin"
-    },
-    {
-      "namespace": "rarity",
-      "value": "5"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "attribute",
-      "value": "dendro"
-    },
-    {
-      "namespace": "profession",
-      "value": "bow"
-    }
+    "caf9eec5-35d2-5464-938c-ea4a15b10705",
+    "dddf81c1-3a58-52b6-b0c0-0222e2588489",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "383860ed-26ba-5dca-9489-43f40cd894a5",
+    "dce32322-b194-5ec4-acc6-6e4b4ecbdbf0"
   ]
 }

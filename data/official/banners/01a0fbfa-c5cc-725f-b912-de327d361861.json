@@ -8,13 +8,7 @@
   "logic_id": "01a0fbfa-c5ca-7cb2-992a-71ef114f7390",
   "state_scope": "banner",
   "tags": [
-    {
-      "namespace": "game",
-      "value": "genshin"
-    },
-    {
-      "namespace": "event",
-      "value": "up"
-    }
+    "caf9eec5-35d2-5464-938c-ea4a15b10705",
+    "2ea0c51d-d106-5a5b-b97f-6a08499ec315"
   ]
 }

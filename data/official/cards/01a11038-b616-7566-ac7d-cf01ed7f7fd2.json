@@ -5,25 +5,10 @@
     "zh-CN": "迪希雅"
   },
   "tags": [
-    {
-      "namespace": "attribute",
-      "value": "pyro"
-    },
-    {
-      "namespace": "rarity",
-      "value": "5"
-    },
-    {
-      "namespace": "game",
-      "value": "genshin"
-    },
-    {
-      "namespace": "profession",
-      "value": "claymore"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    }
+    "d4185f11-bfc6-5168-8a88-513c7f751533",
+    "dddf81c1-3a58-52b6-b0c0-0222e2588489",
+    "caf9eec5-35d2-5464-938c-ea4a15b10705",
+    "ce7c3b43-636b-55bf-bafd-cb223469644c",
+    "13203702-2d40-5fd6-b2da-d18d782258b6"
   ]
 }

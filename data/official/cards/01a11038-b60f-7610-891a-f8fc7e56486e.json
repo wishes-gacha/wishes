@@ -5,25 +5,10 @@
     "zh-CN": "胡桃"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "genshin"
-    },
-    {
-      "namespace": "rarity",
-      "value": "5"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "profession",
-      "value": "polearm"
-    },
-    {
-      "namespace": "attribute",
-      "value": "pyro"
-    }
+    "caf9eec5-35d2-5464-938c-ea4a15b10705",
+    "dddf81c1-3a58-52b6-b0c0-0222e2588489",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "45919032-7940-5fea-8bda-d699c99c5d1c",
+    "d4185f11-bfc6-5168-8a88-513c7f751533"
   ]
 }

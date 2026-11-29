@@ -1,10 +1,26 @@
 //! # 卡组接口响应与请求
+//! 
+//! 数据格式 v3 起, 标签在领域层以 `TagId` 表示; 本层以 v2 的
+//! `{ namespace, value }` 形式收发标签, 活动组键仍使用活动标签的 `value`
+//! (如 `up`), 以保持前端无需改动 (见 `interface::wire_v2`).
 
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{domain::{deck::{DeckAssets, EventGroup, Membership, TaggedDeck}, ids::GlobalId, localized_string::LocalizedString, origin::Origin, tag::{EventTag, Tag}}, infrastructure::registry::DeckRegistry};
+use crate::{
+    domain::{
+        deck::{DeckAssets, TaggedDeck},
+        ids::GlobalId,
+        localized_string::LocalizedString,
+        origin::Origin,
+        tag_registry::TagRegistry,
+    },
+    infrastructure::registry::DeckRegistry,
+    interface::wire_v2::{
+        event_groups_from_domain, EventGroupView, MembershipView, TagView,
+    },
+};
 
 
 /// 卡组摘要, 用于列表和编辑.
@@ -29,41 +45,38 @@ pub struct DeckSummary {
     pub assets: Option<DeckAssets>,
 
     /// 成员规则.
-    pub members: Membership,
+    pub members: MembershipView,
 
     /// 活动标签分组.
-    pub event_groups: HashMap<EventTag, EventGroup>,
+    pub event_groups: HashMap<String, EventGroupView>,
 
     /// 标签 (按命名空间排序).
-    pub tags: Vec<Tag>,
+    pub tags: Vec<TagView>,
     
-}
-
-impl From<&TaggedDeck> for DeckSummary {
-    fn from(deck: &TaggedDeck) -> Self {
-        Self {
-            global_id: deck.global_id,
-            origin: deck.origin.clone(),
-            forked_from: deck.forked_from,
-            forked_from_name: None,
-            name: deck.name.clone(),
-            assets: deck.assets.clone(),
-            members: deck.members.clone(),
-            event_groups: deck.event_groups.clone(),
-            tags: deck.sorted_tags(),
-        }
-    }
 }
 
 
 impl DeckSummary {
-    pub fn from_with_registry(deck: &TaggedDeck, registry: &DeckRegistry) -> Self {
+    /// 由带标签的卡组构造摘要.
+    pub fn from_with_registry(
+        deck: &TaggedDeck,
+        deck_registry: &DeckRegistry,
+        tag_registry: &TagRegistry,
+    ) -> Self {
         let forked_from_name = deck.forked_from
-            .and_then(|id| registry.get_including_shadowed(id))
+            .and_then(|id| deck_registry.get_including_shadowed(id))
             .map(|d| d.name.clone());
+
         Self {
+            global_id: deck.global_id,
+            origin: deck.origin.clone(),
+            forked_from: deck.forked_from,
             forked_from_name,
-            ..Self::from(deck)
+            name: deck.name.clone(),
+            assets: deck.assets.clone(),
+            members: MembershipView::from_domain(&deck.members, tag_registry),
+            event_groups: event_groups_from_domain(&deck.event_groups, tag_registry),
+            tags: TagView::list(tag_registry, deck.tags.iter().copied()),
         }
     }
 }
@@ -76,15 +89,15 @@ pub struct CreateDeckRequest {
     pub name: LocalizedString,
 
     /// 成员规则.
-    pub members: Membership,
+    pub members: MembershipView,
     
     /// 活动标签分组.
     #[serde(default)]
-    pub event_groups: HashMap<EventTag, EventGroup>,
+    pub event_groups: HashMap<String, EventGroupView>,
 
     /// 标签.
     #[serde(default)]
-    pub tags: Vec<Tag>,
+    pub tags: Vec<TagView>,
 }
 
 
@@ -103,13 +116,13 @@ pub struct UpdateDeckRequest {
 
     /// 新成员规则.
     #[serde(default)]
-    pub members: Option<Membership>,
+    pub members: Option<MembershipView>,
     
     /// 新活动标签分组.
     #[serde(default)]
-    pub event_groups: Option<HashMap<EventTag, EventGroup>>,
+    pub event_groups: Option<HashMap<String, EventGroupView>>,
     
     /// 新标签.
     #[serde(default)]
-    pub tags: Option<Vec<Tag>>,
+    pub tags: Option<Vec<TagView>>,
 }

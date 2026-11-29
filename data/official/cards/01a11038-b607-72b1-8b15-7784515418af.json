@@ -5,25 +5,10 @@
     "zh-CN": "刻晴"
   },
   "tags": [
-    {
-      "namespace": "game",
-      "value": "genshin"
-    },
-    {
-      "namespace": "rarity",
-      "value": "5"
-    },
-    {
-      "namespace": "type",
-      "value": "character"
-    },
-    {
-      "namespace": "attribute",
-      "value": "electro"
-    },
-    {
-      "namespace": "profession",
-      "value": "sword"
-    }
+    "caf9eec5-35d2-5464-938c-ea4a15b10705",
+    "dddf81c1-3a58-52b6-b0c0-0222e2588489",
+    "13203702-2d40-5fd6-b2da-d18d782258b6",
+    "357b255b-6087-57e9-8de3-23ec292b9f76",
+    "50f6e98d-2387-5a99-88d6-5772a88f50e1"
   ]
 }
