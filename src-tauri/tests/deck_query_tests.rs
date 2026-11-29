@@ -6,16 +6,21 @@ use std::collections::{HashMap, HashSet};
 
 use wishes_lib::{
     domain::{
-        card::Card, deck::{Deck, EventGroup, EventGroupCondition, Membership, MembershipCondition, TaggedDeck}, ids::GlobalId, localized_string::LocalizedString, origin::Origin, tag::{EventTag, Tag, Tagged}
+        card::Card, deck::{Deck, EventGroup, EventGroupCondition, Membership, MembershipCondition, TaggedDeck}, ids::GlobalId, localized_string::LocalizedString, origin::Origin, tag::{EventTag, Tagged}, tag_registry::{tag_id, TagId}
     }, infrastructure::registry::CardRegistry
 };
+
+/// 测试用标签: 按官方 v5 种子由 `命名空间 + 值` 派生 Id.
+fn tag(namespace: &str, value: &str) -> TagId {
+    tag_id(namespace, value)
+}
 
 /// 在给定注册表中创建带标签的卡片, 并返回它的 `GlobalId`.
 fn card_in(registry: &CardRegistry, tags: Vec<(&str, &str)>) -> GlobalId {
     let card = Card::new(LocalizedString::single("zh-CN", "Test-Card"));
     let mut card = Tagged::new(card); 
     for (namespace, value) in tags {
-        card.add_tag(Tag::new(namespace, value));
+        card.add_tag(tag(namespace, value));
     }
     let id = card.global_id;
     registry.insert(card);
@@ -30,7 +35,7 @@ fn derived_card_in(registry: &CardRegistry, source: GlobalId, tags: Vec<(&str, &
     card.shadowed = true;
     let mut card = Tagged::new(card);
     for (namespace, value) in tags {
-        card.add_tag(Tag::new(namespace, value));
+        card.add_tag(tag(namespace, value));
     }
     let id = card.global_id;
     registry.insert(card);
@@ -86,7 +91,7 @@ fn membership_tag_all_global() {
     card_in(&registry, vec![("game", "starrail"), ("type", "character")]);
 
     let rule = membership(vec![MembershipCondition::TagAll {
-        tags: vec![Tag::new("game", "genshin")],
+        tags: vec![tag("game", "genshin")],
     }]);
     let result = rule.resolve(&registry);
     assert_eq!(result, HashSet::from([genshin_char, genshin_weapon]));
@@ -101,7 +106,7 @@ fn membership_tag_any_global() {
     card_in(&registry, vec![("game", "zzz")]);
 
     let rule = membership(vec![MembershipCondition::TagAny {
-        tags: vec![Tag::new("game", "genshin"), Tag::new("type", "character")],
+        tags: vec![tag("game", "genshin"), tag("type", "character")],
     }]);
     let result = rule.resolve(&registry);
     assert_eq!(result, HashSet::from([genshin, character]));
@@ -117,10 +122,10 @@ fn membership_filter_tag_all() {
     // 先全局拉取 game=genshin, 再过滤 type=character
     let rule = membership(vec![
         MembershipCondition::TagAll {
-            tags: vec![Tag::new("game", "genshin")],
+            tags: vec![tag("game", "genshin")],
         },
         MembershipCondition::FilterTagAll {
-            tags: vec![Tag::new("type", "character")],
+            tags: vec![tag("type", "character")],
         },
     ]);
     let result = rule.resolve(&registry);
@@ -138,10 +143,10 @@ fn membership_filter_tag_any() {
     // 先全局拉取 game=genshin 或 type=character, 再过滤保留 game=genshin 或 type=character (无变化)
     let rule = membership(vec![
         MembershipCondition::TagAny {
-            tags: vec![Tag::new("game", "genshin"), Tag::new("type", "character")],
+            tags: vec![tag("game", "genshin"), tag("type", "character")],
         },
         MembershipCondition::FilterTagAny {
-            tags: vec![Tag::new("game", "genshin"), Tag::new("type", "character")],
+            tags: vec![tag("game", "genshin"), tag("type", "character")],
         },
     ]);
     let result = rule.resolve(&registry);
@@ -216,7 +221,7 @@ fn membership_order_sensitive() {
     // 先本地过滤 (空), 再添加卡片 zzz, 结果 {zzz}
     let rule1 = membership(vec![
         MembershipCondition::FilterTagAll {
-            tags: vec![Tag::new("game", "genshin")],
+            tags: vec![tag("game", "genshin")],
         },
         MembershipCondition::IncludeIds {
             ids: HashSet::from([zzz]),
@@ -231,7 +236,7 @@ fn membership_order_sensitive() {
             ids: HashSet::from([zzz]),
         },
         MembershipCondition::FilterTagAll {
-            tags: vec![Tag::new("game", "genshin")],
+            tags: vec![tag("game", "genshin")],
         },
     ]);
     let result2 = rule2.resolve(&registry);
@@ -243,7 +248,7 @@ fn membership_order_sensitive() {
             ids: HashSet::from([genshin]),
         },
         MembershipCondition::FilterTagAll {
-            tags: vec![Tag::new("game", "genshin")],
+            tags: vec![tag("game", "genshin")],
         },
     ]);
     assert_eq!(rule3.resolve(&registry), HashSet::from([genshin]));
@@ -260,10 +265,10 @@ fn membership_complex() {
 
     let rule = membership(vec![
         MembershipCondition::TagAny {
-            tags: vec![Tag::new("game", "genshin"), Tag::new("type", "character")],
+            tags: vec![tag("game", "genshin"), tag("type", "character")],
         }, // 得到 a,b,c
         MembershipCondition::FilterTagAll {
-            tags: vec![Tag::new("type", "character")],
+            tags: vec![tag("type", "character")],
         }, // 过滤保留 a,c
         MembershipCondition::IncludeIds {
             ids: HashSet::from([d]),
@@ -322,7 +327,7 @@ fn event_group_tag_all() {
 
     let group = EventGroup {
         conditions: vec![EventGroupCondition::TagAll {
-            tags: vec![Tag::new("rarity", "5")],
+            tags: vec![tag("rarity", "5")],
         }],
     };
     let result = group.resolve(&members, &registry);
@@ -341,7 +346,7 @@ fn event_group_tag_any() {
 
     let group = EventGroup {
         conditions: vec![EventGroupCondition::TagAny {
-            tags: vec![Tag::new("game", "genshin"), Tag::new("type", "character")],
+            tags: vec![tag("game", "genshin"), tag("type", "character")],
         }],
     };
     let result = group.resolve(&members, &registry);
@@ -362,7 +367,7 @@ fn event_group_filter_tag_all() {
         conditions: vec![
             EventGroupCondition::All,
             EventGroupCondition::FilterTagAll {
-                tags: vec![Tag::new("type", "character")],
+                tags: vec![tag("type", "character")],
             },
         ],
     };
@@ -385,7 +390,7 @@ fn event_group_filter_tag_any() {
                 ids: HashSet::from([genshin, character, zzz]),
             },
             EventGroupCondition::FilterTagAny {
-                tags: vec![Tag::new("game", "genshin"), Tag::new("type", "character")],
+                tags: vec![tag("game", "genshin"), tag("type", "character")],
             },
         ],
     };
@@ -466,7 +471,7 @@ fn event_group_complex() {
     let group = EventGroup {
         conditions: vec![
             EventGroupCondition::TagAll {
-                tags: vec![Tag::new("rarity", "5"), Tag::new("type", "character")],
+                tags: vec![tag("rarity", "5"), tag("type", "character")],
             }, // c5
             EventGroupCondition::IncludeIds {
                 ids: HashSet::from([c4]),
@@ -494,7 +499,7 @@ fn deck_query_no_event_tags() {
 
     let deck = deck_with("Test-Deck", members, HashMap::new());
 
-    let tags = vec![Tag::new("game", "genshin")];
+    let tags = vec![tag("game", "genshin")];
     let result = deck.query_cards(&registry, &tags, &[]);
     assert_eq!(result, vec![genshin]);
 }
@@ -520,7 +525,7 @@ fn deck_query_with_event_tags() {
 
     let deck = deck_with("Test-Deck", members, event_groups);
 
-    let tags = vec![Tag::new("game", "genshin")];
+    let tags = vec![tag("game", "genshin")];
     let event_tags = vec![EventTag::up()];
     let result = deck.query_cards(&registry, &tags, &event_tags);
     assert_eq!(result, vec![r4]);
@@ -538,7 +543,7 @@ fn deck_query_event_group_missing() {
 
     let deck = deck_with("Test-Deck", members, HashMap::new());
 
-    let tags = vec![Tag::new("game", "genshin")];
+    let tags = vec![tag("game", "genshin")];
     let result = deck.query_cards(&registry, &tags, &[EventTag::up()]);
     assert!(result.is_empty());
 }
@@ -559,10 +564,10 @@ fn deck_query_genshin_character_up_simulation() {
     // members: 所有原神角色(3星、4星、5星)
     let members_rule = membership(vec![
         MembershipCondition::TagAll {
-            tags: vec![Tag::new("game", "genshin"), Tag::new("rarity", "3")],
+            tags: vec![tag("game", "genshin"), tag("rarity", "3")],
         },
         MembershipCondition::TagAll {
-            tags: vec![Tag::new("game", "genshin"), Tag::new("rarity", "4")],
+            tags: vec![tag("game", "genshin"), tag("rarity", "4")],
         },
         // 添加常驻 5 星和 UP 5 星
         MembershipCondition::IncludeIds {
@@ -593,7 +598,7 @@ fn deck_query_genshin_character_up_simulation() {
     let deck = deck_with("Genshin Character UP", members_rule, event_groups);
 
     // 查询 up 组 (普通标签仅 game=genshin 和 type=character 应在成员中)
-    let tags = vec![Tag::new("game", "genshin"), Tag::new("type", "character")];
+    let tags = vec![tag("game", "genshin"), tag("type", "character")];
     let result_up = deck.query_cards(&registry, &tags, &[EventTag::up()]);
 
     let result_up_set: HashSet<_> = result_up.into_iter().collect();
@@ -622,7 +627,7 @@ fn deck_query_skips_shadowed_original() {
     let deck = deck_with(
         "Test-Deck",
         membership(vec![MembershipCondition::TagAll {
-            tags: vec![Tag::new("game", "genshin")],
+            tags: vec![tag("game", "genshin")],
         }]),
         HashMap::new(),
     );
@@ -645,7 +650,7 @@ fn deck_query_event_group_skips_shadowed_original() {
     let deck = deck_with(
         "Test-Deck",
         membership(vec![MembershipCondition::TagAll {
-            tags: vec![Tag::new("game", "genshin")],
+            tags: vec![tag("game", "genshin")],
         }]),
         event_groups,
     );
@@ -669,7 +674,7 @@ fn deck_query_include_ids_resolves_shadowed_original() {
     );
 
     assert_eq!(
-        deck.query_cards(&registry, &[Tag::new("game", "genshin")], &[]),
+        deck.query_cards(&registry, &[tag("game", "genshin")], &[]),
         vec![derived],
         "卡组引用原卡片时, 抽卡查询应返回派生卡片"
     );

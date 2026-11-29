@@ -100,23 +100,23 @@ pub type TaggedCard = Tagged<Card>;
 
 #[cfg(test)]
 mod tests {
-    use crate::domain::tag::Tag;
+    use crate::domain::tag_registry::tag_ids;
 
 use super::*;
 
     #[test]
-    fn serializes_according_to_v2_layout() {
+    fn serializes_according_to_v3_layout() {
         let card = Card::new(LocalizedString::from_pairs([("zh-CN", "胡桃"), ("en", "Hu Tao")]));
         let mut card = Tagged::new(card);
         card.origin = Origin::Official;
-        card.add_tag(Tag::new("game", "genshin"));
+        card.add_tag(tag_ids::GAME_GENSHIN);
 
         let value: serde_json::Value = serde_json::to_value(&card).unwrap();
 
         assert!(value["global_id"].is_string());
         assert_eq!(value["origin"], "official");
         assert_eq!(value["content"]["zh-CN"], "胡桃");
-        assert_eq!(value["tags"][0]["namespace"], "game");
+        assert_eq!(value["tags"][0], tag_ids::GAME_GENSHIN.to_string());
         // 可选字段为空时不应出现
         assert!(value.get("forked_from").is_none());
         assert!(value.get("title").is_none());

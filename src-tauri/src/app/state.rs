@@ -10,8 +10,7 @@ use crate::{
     app::{
         admin::{card_manager::CardManager, deck_manager::DeckManager}, banner_service::BannerService, logic_engine::LogicEngine
     }, domain::{
-        ids::GlobalId,
-        wish_result::WishResult
+        ids::GlobalId, tag_registry::TagRegistry, wish_result::WishResult
     }, infrastructure::{
         registry::{
             BannerRegistry,
@@ -42,6 +41,9 @@ pub struct AppState {
 
     /// 卡池注册器引用.
     pub banner_registry: Arc<BannerRegistry>,
+
+    /// 标签注册表引用 (内置标签 + 用户标签).
+    pub tag_registry: Arc<TagRegistry>,
 
     /// 卡片管理器实例.
     pub card_manager: CardManager,
@@ -81,12 +83,12 @@ impl AppState {
         paths.ensure_layout()
             .with_context(|| format!("创建闪数据子目录失败 - dir: {}", data_dir.display()))?;
 
-        let (
-            card_registry,
-            deck_registry,
-            logic_registry,
-            banner_registry
-        ) = loader.load_all(&paths)?;
+        let loaded = loader.load_all(&paths)?;
+        let card_registry = loaded.cards;
+        let deck_registry = loaded.decks;
+        let logic_registry = loaded.logics;
+        let banner_registry = loaded.banners;
+        let tag_registry = loaded.tags;
 
         tracing::info!(
             card = card_registry.count(),           // 这些 count() 方法由 impl_fork_ops 宏提供
@@ -101,6 +103,7 @@ impl AppState {
         let deck_registry = Arc::new(deck_registry);
         let logic_registry = Arc::new(logic_registry);
         let banner_registry = Arc::new(banner_registry);
+        let tag_registry = Arc::new(tag_registry);
 
         // 打开引用覆盖层数据库, 并按分叉/遮蔽状态重建卡片引用覆盖表.
         // 覆盖关系完全由数据文件中的 forked_from / shadowed 推导,
@@ -118,6 +121,7 @@ impl AppState {
         // 初始化管理器
         let card_manager = CardManager::new(
             card_registry.clone(),
+            tag_registry.clone(),
             deck_registry.clone(),
             overlay_repository.clone(),
             paths.clone()
@@ -127,6 +131,7 @@ impl AppState {
             card_registry.clone(),
             banner_registry.clone(),
             logic_registry.clone(),
+            tag_registry.clone(),
             paths.clone()
         );
         
@@ -143,6 +148,7 @@ impl AppState {
             banner_registry.clone(),
             logic_engine.clone(),
             state_repository.clone(),
+            tag_registry.clone(),
         );
 
         banner_service.restore_states()?;
@@ -152,6 +158,7 @@ impl AppState {
             deck_registry,
             logic_registry,
             banner_registry,
+            tag_registry,
             card_manager,
             deck_manager,
             logic_engine,

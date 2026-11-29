@@ -13,8 +13,9 @@ use tauri_plugin_opener::OpenerExt;
 use crate::{
     app::state::AppState, domain::{
         ids::GlobalId,
-        tag::Tag
+        tag_registry::{TagId, TagRegistry},
     }, interface::{
+        wire_v2::{event_groups_into_domain, TagView},
         banner_info::{
             BannerInfo,
             BannerSummary
@@ -49,6 +50,24 @@ fn log_command_err(command: &'static str, e: anyhow::Error) -> String {
     e.to_string()
 }
 
+/// 把接口层的标签视图解析为 `TagId`; 未注册的标签会作为用户标签注册.
+fn resolve_tag_views(
+    registry: &TagRegistry,
+    views: &[TagView],
+    command: &'static str,
+) -> Result<Vec<TagId>, String> {
+    TagView::to_ids_or_register(registry, views).map_err(|e| log_command_err(command, e))
+}
+
+/// 用户标签有新增时, 持久化到 `data/local/tag_registry.json`.
+fn persist_tags(state: &AppState, before: usize, command: &'static str) -> Result<(), String> {
+    if state.tag_registry.tag_count() == before {
+        return Ok(());
+    }
+    state.tag_registry.save(&state.paths.local())
+        .map_err(|e| log_command_err(command, e))
+}
+
 /// 执行单次抽卡
 /// 
 /// # 参数
@@ -60,7 +79,7 @@ fn log_command_err(command: &'static str, e: anyhow::Error) -> String {
 #[tauri::command]
 fn wish(banner_id: GlobalId, state: State<AppState>) -> Result<WishResponse, String> {
     state.wish(banner_id)
-        .map(WishResponse::new)
+        .map(|res| WishResponse::new(res, &state.tag_registry))
         .map_err(|e| log_command_err("wish", e))
 }
 
@@ -78,7 +97,7 @@ fn wish_ten(banner_id: GlobalId, state: State<AppState>) -> Result<Vec<WishRespo
     for _ in 0..10 {
         let result = state.wish(banner_id)
             .map_err(|e| log_command_err("wish_ten", e))?;
-        results.push(WishResponse::new(result));
+        results.push(WishResponse::new(result, &state.tag_registry));
     }
     Ok(results)
 }
@@ -146,36 +165,43 @@ fn open_log_dir(handle: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 fn list_cards(state: State<AppState>) -> Result<Vec<CardSummary>, String> {
     let cards = state.card_manager.list_all();
-    Ok(cards.iter().map(|card| CardSummary::from_with_registry(card, &state.card_registry)).collect())
+    Ok(cards.iter().map(|card| CardSummary::from_with_registry(card, &state.card_registry, &state.tag_registry)).collect())
 }
 
 /// 获取根据标签筛选后的卡片的信息.
 /// 目前前端实际未使用.
 #[tauri::command]
-fn list_cards_by_tags(tags: Vec<Tag>, state: State<AppState>) -> Result<Vec<CardSummary>, String> {
+fn list_cards_by_tags(tags: Vec<TagView>, state: State<AppState>) -> Result<Vec<CardSummary>, String> {
+    let tags = TagView::to_known_ids(&state.tag_registry, &tags);
     let cards = state.card_manager.list_by_tags(&tags);
-    Ok(cards.iter().map(|card| CardSummary::from_with_registry(card, &state.card_registry)).collect())
+    Ok(cards.iter().map(|card| CardSummary::from_with_registry(card, &state.card_registry, &state.tag_registry)).collect())
 }
 
 /// 创建新的卡片.
 #[tauri::command]
 fn create_card(req: CardCreateRequest, state: State<AppState>) -> Result<CardSummary, String> {
-    let card = state.card_manager.create_card(req.content, req.tags, req.title)
+    let before = state.tag_registry.tag_count();
+    let tags = resolve_tag_views(&state.tag_registry, &req.tags, "create_card")?;
+    persist_tags(&state, before, "create_card")?;
+    let card = state.card_manager.create_card(req.content, tags, req.title)
         .map_err(|e| log_command_err("create_card", e))?;
-    Ok(CardSummary::from_with_registry(&card, &state.card_registry))
+    Ok(CardSummary::from_with_registry(&card, &state.card_registry, &state.tag_registry))
 }
 
 /// 更新卡片信息.
 #[tauri::command]
 fn update_card(req: CardUpdateRequest, state: State<AppState>) -> Result<CardSummary, String> {
+    let before = state.tag_registry.tag_count();
+    let tags = resolve_tag_views(&state.tag_registry, &req.tags, "update_card")?;
+    persist_tags(&state, before, "update_card")?;
     let card = state.card_manager.update_card(
         req.global_id, 
         req.content,
-        req.tags,
+        tags,
         req.title,
         req.shadow,
     ).map_err(|e| log_command_err("update_card", e))?;
-    Ok(CardSummary::from_with_registry(&card, &state.card_registry))
+    Ok(CardSummary::from_with_registry(&card, &state.card_registry, &state.tag_registry))
 }
 
 /// 删除卡片.
@@ -190,7 +216,7 @@ fn delete_card(global_id: GlobalId, state: State<AppState>) -> Result<(), String
 fn set_card_shadow(global_id: GlobalId, shadowed: bool, state: State<AppState>) -> Result<CardSummary, String> {
     let card = state.card_manager.set_shadow(global_id, shadowed)
         .map_err(|e| log_command_err("set_card_shadow", e))?;
-    Ok(CardSummary::from_with_registry(&card, &state.card_registry))
+    Ok(CardSummary::from_with_registry(&card, &state.card_registry, &state.tag_registry))
 }
 
 /// 获取显式引用指定卡片的卡组列表.
@@ -199,29 +225,38 @@ fn set_card_shadow(global_id: GlobalId, shadowed: bool, state: State<AppState>) 
 #[tauri::command]
 fn get_card_referencing_decks(global_id: GlobalId, state: State<AppState>) -> Result<Vec<DeckSummary>, String> {
     let decks = state.card_manager.referencing_decks(global_id);
-    Ok(decks.iter().map(|deck| DeckSummary::from_with_registry(deck.as_ref(), &state.deck_registry)).collect())
+    Ok(decks.iter().map(|deck| DeckSummary::from_with_registry(deck.as_ref(), &state.deck_registry, &state.tag_registry)).collect())
 }
 
 /// 获取所有卡组信息.
 #[tauri::command]
 fn list_decks(state: State<AppState>) -> Result<Vec<DeckSummary>, String> {
     let decks = state.deck_manager.list_all();
-    Ok(decks.iter().map(|d| DeckSummary::from_with_registry(d, &state.deck_registry)).collect())
+    Ok(decks.iter().map(|d| DeckSummary::from_with_registry(d, &state.deck_registry, &state.tag_registry)).collect())
 }
 
-/// 获取根据标签筛选后的卡片的信息.
+/// 获取根据标签筛选后的卡组信息.
 #[tauri::command]
-fn list_decks_by_tags(tags: Vec<Tag>, state: State<AppState>) -> Result<Vec<DeckSummary>, String> {
+fn list_decks_by_tags(tags: Vec<TagView>, state: State<AppState>) -> Result<Vec<DeckSummary>, String> {
+    let tags = TagView::to_known_ids(&state.tag_registry, &tags);
     let decks = state.deck_manager.list_by_tags(&tags);
-    Ok(decks.iter().map(|d| DeckSummary::from_with_registry(d, &state.deck_registry)).collect())
+    Ok(decks.iter().map(|d| DeckSummary::from_with_registry(d, &state.deck_registry, &state.tag_registry)).collect())
 }
 
 /// 创建新卡组.
 #[tauri::command]
 fn create_deck(req: CreateDeckRequest, state: State<AppState>) -> Result<DeckSummary, String> {
-    let deck = state.deck_manager.create_deck(req.name, req.members, req.event_groups, req.tags)
+    let before = state.tag_registry.tag_count();
+    let members = req.members.into_domain(&state.tag_registry)
         .map_err(|e| log_command_err("create_deck", e))?;
-    Ok(DeckSummary::from_with_registry(&deck, &state.deck_registry))
+    let event_groups = event_groups_into_domain(req.event_groups, &state.tag_registry)
+        .map_err(|e| log_command_err("create_deck", e))?;
+    let tags = resolve_tag_views(&state.tag_registry, &req.tags, "create_deck")?;
+    persist_tags(&state, before, "create_deck")?;
+
+    let deck = state.deck_manager.create_deck(req.name, members, event_groups, tags)
+        .map_err(|e| log_command_err("create_deck", e))?;
+    Ok(DeckSummary::from_with_registry(&deck, &state.deck_registry, &state.tag_registry))
 }
 
 /// 更新卡组.
@@ -230,14 +265,32 @@ fn create_deck(req: CreateDeckRequest, state: State<AppState>) -> Result<DeckSum
 /// 引用它的卡池不会被自动切换.
 #[tauri::command]
 fn update_deck(req: UpdateDeckRequest, state: State<AppState>) -> Result<DeckSummary, String> {
+    let before = state.tag_registry.tag_count();
+    let members = match req.members {
+        Some(members) => Some(members.into_domain(&state.tag_registry)
+            .map_err(|e| log_command_err("update_deck", e))?),
+        None => None,
+    };
+    let event_groups = match req.event_groups {
+        Some(groups) => Some(event_groups_into_domain(groups, &state.tag_registry)
+            .map_err(|e| log_command_err("update_deck", e))?),
+        None => None,
+    };
+    let tags = match req.tags.as_deref() {
+        Some(tags) => Some(resolve_tag_views(&state.tag_registry, tags, "update_deck")?),
+        None => None,
+    };
+
+    persist_tags(&state, before, "update_deck")?;
+
     let deck = state.deck_manager.update_deck(
         req.global_id,
         req.name,
-        req.members,
-        req.event_groups,
-        req.tags
+        members,
+        event_groups,
+        tags
     ).map_err(|e| log_command_err("update_deck", e))?;
-    Ok(DeckSummary::from_with_registry(&deck, &state.deck_registry))
+    Ok(DeckSummary::from_with_registry(&deck, &state.deck_registry, &state.tag_registry))
 }
 
 /// 删除卡组.

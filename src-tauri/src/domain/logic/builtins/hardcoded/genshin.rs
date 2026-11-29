@@ -7,16 +7,16 @@ use rand::rngs::ChaCha12Rng;
 use serde::{Serialize, Deserialize};
 use serde_json::{Value as JsonValue};
 use super::super::super::executor::HardcodedExecutor;
-use crate::domain::{tag::{Tag, EventTag}, logic::result::LogicResult};
+use crate::domain::{logic::result::LogicResult, tag::EventTag, tag_registry::{TagId, tag_ids}};
 
 
 // 逻辑常量
-const RARITY_5: &str = "5";
-const RARITY_4: &str = "4";
-const RARITY_3: &str = "3";
+const RARITY_5: TagId = tag_ids::RARITY_5;
+const RARITY_4: TagId = tag_ids::RARITY_4;
+const RARITY_3: TagId = tag_ids::RARITY_3;
 
-const TYPE_CHARACTER: &str = "character";
-const TYPE_WEAPON: &str = "weapon";
+const TYPE_CHARACTER: TagId = tag_ids::TYPE_CHARACTER;
+const TYPE_WEAPON: TagId = tag_ids::TYPE_WEAPON;
 
 
 /// 原神角色 UP 卡池逻辑状态
@@ -115,8 +115,8 @@ impl GenshinCharacterUpLogic {
                 }
                 
                 let result = LogicResult::new()
-                    .with_tag(Tag::new(Tag::NAMESPACE_RARITY, RARITY_5))
-                    .with_tag(Tag::new(Tag::NAMESPACE_TYPE, TYPE_CHARACTER))
+                    .with_tag(RARITY_5)
+                    .with_tag(TYPE_CHARACTER)
                     .with_event_tag(event_tag);
                 (new_state, result)
             },
@@ -134,15 +134,15 @@ impl GenshinCharacterUpLogic {
                 new_state.next_char_4 = type_ == TYPE_WEAPON;
 
                 let result = LogicResult::new()
-                    .with_tag(Tag::new(Tag::NAMESPACE_RARITY, RARITY_4))
-                    .with_tag(Tag::new(Tag::NAMESPACE_TYPE, type_))
+                    .with_tag(RARITY_4)
+                    .with_tag(type_)
                     .with_event_tag(event_tag);
                 (new_state, result)
             },
             _ => {      // 3 星
                 let result = LogicResult::new()
-                    .with_tag(Tag::new(Tag::NAMESPACE_RARITY, RARITY_3))
-                    .with_tag(Tag::new(Tag::NAMESPACE_TYPE, TYPE_WEAPON))
+                    .with_tag(RARITY_3)
+                    .with_tag(TYPE_WEAPON)
                     .with_event_tag(EventTag::standard());
                 (new_state, result)
             }
@@ -181,30 +181,30 @@ impl HardcodedExecutor for GenshinCharacterUpLogic {
         result
     }
 
-    fn possible_output_combinations(&self) -> Vec<(Vec<Tag>, Vec<EventTag>)> {
+    fn possible_output_combinations(&self) -> Vec<(Vec<TagId>, Vec<EventTag>)> {
         vec![
             (
-                vec![Tag::new(Tag::NAMESPACE_RARITY, RARITY_5), Tag::new(Tag::NAMESPACE_TYPE, TYPE_CHARACTER)],
+                vec![RARITY_5, TYPE_CHARACTER],
                 vec![EventTag::up()]
             ),
             (
-                vec![Tag::new(Tag::NAMESPACE_RARITY, RARITY_5), Tag::new(Tag::NAMESPACE_TYPE, TYPE_CHARACTER)],
+                vec![RARITY_5, TYPE_CHARACTER],
                 vec![EventTag::standard()]
             ),
             (
-                vec![Tag::new(Tag::NAMESPACE_RARITY, RARITY_4), Tag::new(Tag::NAMESPACE_TYPE, TYPE_CHARACTER)],
+                vec![RARITY_4, TYPE_CHARACTER],
                 vec![EventTag::up()]
             ),
             (
-                vec![Tag::new(Tag::NAMESPACE_RARITY, RARITY_4), Tag::new(Tag::NAMESPACE_TYPE, TYPE_CHARACTER)],
+                vec![RARITY_4, TYPE_CHARACTER],
                 vec![EventTag::standard()]
             ),
             (
-                vec![Tag::new(Tag::NAMESPACE_RARITY, RARITY_4), Tag::new(Tag::NAMESPACE_TYPE, TYPE_WEAPON)],
+                vec![RARITY_4, TYPE_WEAPON],
                 vec![EventTag::standard()]
             ),
             (
-                vec![Tag::new(Tag::NAMESPACE_RARITY, RARITY_3), Tag::new(Tag::NAMESPACE_TYPE, TYPE_WEAPON)],
+                vec![RARITY_3, TYPE_WEAPON],
                 vec![EventTag::standard()]
             )
         ]
@@ -241,7 +241,7 @@ mod tests {
         let result = logic.execute(&mut state, &mut rng);
         
         // 5 星
-        assert!(result.tags.contains(&Tag::new(Tag::NAMESPACE_RARITY, RARITY_5)));
+        assert!(result.tags.contains(&RARITY_5));
         // 5 星计数重置
         assert_eq!(state["counter_5"].as_u64().unwrap(), 0);
         // 4 星计数正常 +1
@@ -264,7 +264,7 @@ mod tests {
         let result = logic.execute(&mut state, &mut rng);
 
         // 5 星
-        assert!(result.tags.contains(&Tag::new(Tag::NAMESPACE_RARITY, RARITY_5)));
+        assert!(result.tags.contains(&RARITY_5));
         // up
         assert!(result.event_tags.contains(&EventTag::up()));
         // 5 星计数重置
@@ -290,13 +290,13 @@ mod tests {
         let logic = GenshinCharacterUpLogic;
 
         let result1 = logic.execute(&mut state, &mut rng);
-        assert!(result1.tags.contains(&Tag::new(Tag::NAMESPACE_RARITY, RARITY_5)));
+        assert!(result1.tags.contains(&RARITY_5));
         assert_eq!(state["counter_5"].as_u64().unwrap(), 0);
         assert_eq!(state["counter_4"].as_u64().unwrap(), 10);   // 4 星保底顺延
 
         // 可能为 4 星或 5 星
         let result2 = logic.execute(&mut state, &mut rng);
-        assert!(!result2.tags.contains(&Tag::new(Tag::NAMESPACE_RARITY, RARITY_3)));
+        assert!(!result2.tags.contains(&RARITY_3));
     }
 
     // 第 10 抽必出 4 星及以上
@@ -315,7 +315,7 @@ mod tests {
         let result = logic.execute(&mut state, &mut rng);
 
         // 反向测试: 出 4/5 星 -> 不是 3 星
-        assert!(!result.tags.contains(&Tag::new(Tag::NAMESPACE_RARITY, RARITY_3)));
+        assert!(!result.tags.contains(&RARITY_3));
     }
 
     // 捕获明光计数器为 3 时, 五星必定是 up
@@ -333,7 +333,7 @@ mod tests {
         let logic = GenshinCharacterUpLogic;
         let result = logic.execute(&mut state, &mut rng);
 
-        assert!(result.tags.contains(&Tag::new(Tag::NAMESPACE_RARITY, RARITY_5)));
+        assert!(result.tags.contains(&RARITY_5));
         assert_eq!(state["counter_5"].as_u64().unwrap(), 0);
         assert!(result.event_tags.contains(&EventTag::up()));
         // 捕获明光计数器不确定, 但一定为 1 (歪后触发明光) 或 2 (没歪)

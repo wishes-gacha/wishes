@@ -3,15 +3,9 @@
 use std::sync::Arc;
 
 use wishes_lib::{
-    app::admin::deck_manager::DeckManager,
-    domain::{
-        deck::Deck,
-        localized_string::LocalizedString,
-        origin::Origin,
-        tag::Tagged,
-    },
-    infrastructure::registry::{BannerRegistry, CardRegistry, DeckRegistry, LogicRegistry},
-    utils::data_paths::DataPaths,
+    app::admin::deck_manager::DeckManager, domain::{
+        deck::Deck, localized_string::LocalizedString, origin::Origin, tag::Tagged, tag_registry::TagRegistry,
+    }, infrastructure::registry::{BannerRegistry, CardRegistry, DeckRegistry, LogicRegistry}, utils::data_paths::DataPaths,
 };
 
 fn temp_dir(tag: &str) -> std::path::PathBuf {
@@ -30,6 +24,7 @@ fn create_manager(root: &std::path::Path, deck_registry: Arc<DeckRegistry>) -> D
         Arc::new(CardRegistry::new()),
         Arc::new(BannerRegistry::new()),
         Arc::new(LogicRegistry::new()),
+        Arc::new(TagRegistry::with_builtins()),
         DataPaths::new(root),
     )
 }

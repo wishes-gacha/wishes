@@ -6,7 +6,8 @@ use serde::{Serialize, Deserialize};
 
 use crate::{
     domain::{
-        ids::GlobalId, localized_string::LocalizedString, origin::Origin, tag::{EventTag, Tag, Tagged}
+        ids::GlobalId, localized_string::LocalizedString, origin::Origin,
+        tag::{EventTag, Tagged}, tag_registry::TagId
     }, infrastructure::registry::CardRegistry
 };
 
@@ -36,19 +37,19 @@ impl CardRefs {
 pub enum MembershipCondition {
     /// 全局拉取: 拥有所有指定标签的卡片.
     #[serde(rename = "tag_all")]
-    TagAll{ tags: Vec<Tag> },
+    TagAll{ tags: Vec<TagId> },
 
     /// 全局拉取: 拥有任意指定标签的卡片.
     #[serde(rename = "tag_any")]
-    TagAny{ tags: Vec<Tag> },
+    TagAny{ tags: Vec<TagId> },
 
     /// 本地过滤: 保留当前结果中拥有所有指定标签的卡片.
     #[serde(rename = "filter_tag_all")]
-    FilterTagAll{ tags: Vec<Tag> },
+    FilterTagAll{ tags: Vec<TagId> },
 
     /// 本地过滤: 保留当前结果中拥有任意指定标签的卡片.
     #[serde(rename = "filter_tag_any")]
-    FilterTagAny{tags: Vec<Tag>},
+    FilterTagAny{tags: Vec<TagId>},
 
     /// 全局拉取: 直接添加这些 `global_id` 的卡片.
     #[serde(rename = "include_ids")]
@@ -190,19 +191,19 @@ pub enum EventGroupCondition {
 
     /// 全局拉取 (基于 `members`): 拥有所有指定标签的卡片.
     #[serde(rename = "tag_all")]
-    TagAll{ tags: Vec<Tag> },
+    TagAll{ tags: Vec<TagId> },
 
     /// 全局拉取 (基于 `members`): 拥有任意指定标签的卡片.
     #[serde(rename = "tag_any")]
-    TagAny{ tags: Vec<Tag> },
+    TagAny{ tags: Vec<TagId> },
 
     /// 本地过滤: 保留当前结果中拥有所有指定标签的卡片.
     #[serde(rename = "filter_tag_all")]
-    FilterTagAll{ tags: Vec<Tag> },
+    FilterTagAll{ tags: Vec<TagId> },
 
     /// 本地过滤: 保留当前结果中拥有任意指定标签的卡片.
     #[serde(rename = "filter_tag_any")]
-    FilterTagAny{ tags: Vec<Tag> },
+    FilterTagAny{ tags: Vec<TagId> },
 
     /// 显示添加: 直接添加这些 `global_id` 的卡片.
     #[serde(rename = "include_ids")]
@@ -405,7 +406,7 @@ impl Deck {
     /// 
     /// # 返回
     /// 符合条件的卡片 `global` 列表, 顺序不确定.
-    pub fn query_cards(&self, registry: &CardRegistry, tags: &[Tag], event_tags: &[EventTag]) -> Vec<GlobalId> {
+    pub fn query_cards(&self, registry: &CardRegistry, tags: &[TagId], event_tags: &[EventTag]) -> Vec<GlobalId> {
         let members = self.members.resolve(registry);
 
         let mut cards = if tags.is_empty() {
@@ -498,6 +499,7 @@ pub type TaggedDeck = Tagged<Deck>;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::tag_registry::tag_ids;
 
     fn id() -> GlobalId {
         GlobalId::new()
@@ -543,7 +545,7 @@ mod tests {
     fn redirect_reports_zero_when_not_referenced() {
         let mut deck = Deck::new(LocalizedString::single("zh-CN", "测试卡组"));
         deck.members.conditions.push(MembershipCondition::TagAll {
-            tags: vec![Tag::new("game", "genshin")],
+            tags: vec![tag_ids::GAME_GENSHIN],
         });
 
         assert_eq!(deck.redirect_card_refs(id(), id()), 0);

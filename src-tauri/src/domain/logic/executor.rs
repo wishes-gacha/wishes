@@ -2,7 +2,7 @@
 
 use serde_json::Value as JsonValue;
 use rand::rngs::ChaCha12Rng;
-use crate::domain::{logic::result::LogicResult, tag::{EventTag, Tag}};
+use crate::domain::{logic::result::LogicResult, tag::EventTag, tag_registry::TagId};
 
 /// 硬编码逻辑执行器 Trait (仅用于 `LogicVariant::Hardcoded`).
 pub trait HardcodedExecutor: Send + Sync {
@@ -13,7 +13,7 @@ pub trait HardcodedExecutor: Send + Sync {
     ) -> LogicResult;
 
     /// 返回所有可能的输出组合, 用于加载器进行逻辑到卡组的标签覆盖性测试.
-    fn possible_output_combinations(&self) -> Vec<(Vec<Tag>, Vec<EventTag>)>;
+    fn possible_output_combinations(&self) -> Vec<(Vec<TagId>, Vec<EventTag>)>;
 }
 
 /// 规则执行器 Trait (用于 `LogicVariant::RuleBased` 中的单个规则).

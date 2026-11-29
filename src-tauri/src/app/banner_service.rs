@@ -17,11 +17,11 @@ use dashmap::DashMap;
 use rand::{SeedableRng, rngs::ChaCha12Rng, seq::IndexedRandom};
 use crate::{
     app::logic_engine::LogicEngine, domain::{
-        banner::BannerRuntimeState, ids::{GlobalId, UserId}, wish_result::WishResult,
+        banner::BannerRuntimeState, ids::{GlobalId, UserId}, tag_registry::TagRegistry, wish_result::WishResult,
     }, infrastructure::{
         registry::{BannerRegistry, CardRegistry, DeckRegistry, LogicRegistry},
         repository::state_repo::StateRepository,
-    }, interface::banner_info::{BannerInfo, BannerSummary},
+    }, interface::{banner_info::{BannerInfo, BannerSummary}, wire_v2::TagView},
 };
 
 
@@ -46,6 +46,9 @@ pub struct BannerService {
     /// 卡池注册器引用.
     banner_registry: Arc<BannerRegistry>,
 
+    /// 标签注册表引用, 用于把 TagId 转换为接口层表示.
+    tag_registry: Arc<TagRegistry>,
+
     /// 逻辑引擎引用.
     logic_engine: Arc<LogicEngine>,
 
@@ -67,6 +70,7 @@ impl BannerService {
         banner_registry: Arc<BannerRegistry>,
         logic_engine: Arc<LogicEngine>,
         state_repository: Arc<StateRepository>,
+        tag_registry: Arc<TagRegistry>,
     ) -> Self {
         Self {
             card_registry,
@@ -75,6 +79,7 @@ impl BannerService {
             banner_registry,
             logic_engine,
             state_repository,
+            tag_registry,
             states: DashMap::new(),
         }
     }
@@ -243,7 +248,7 @@ impl BannerService {
             .iter()
             .filter_map(|id| {
                 let banner = self.banner_registry.get_including_shadowed(*id)?;
-                Some(BannerSummary::from(banner.as_ref()))
+                Some(BannerSummary::from_with_registry(banner.as_ref(), &self.tag_registry))
             })
             .collect();
 
@@ -277,7 +282,7 @@ impl BannerService {
         Ok(BannerInfo {
             global_id: banner.global_id,
             name: banner.name.clone(),
-            tags: banner.sorted_tags(),
+            tags: TagView::list(&self.tag_registry, banner.tags.iter().copied()),
             deck_id: deck.global_id,
             logic_id: logic_def.global_id,
             deck_name: deck.name.clone(),

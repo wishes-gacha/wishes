@@ -6,3 +6,4 @@ pub mod wish_response;
 pub mod card_response;
 pub mod banner_info;
 pub mod deck_response;
+pub mod wire_v2;
