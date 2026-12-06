@@ -1,7 +1,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { CardCreateRequest, CardSummary, CardUpdateRequest, createCard, deleteCard, listCards, setCardShadow, updateCard } from "../api/card";
-import { Tag } from "../types";
+import { TagId } from "../types";
 import { allLocalizedValues, pickLocalized, useLocaleText } from "./useLocaleText";
 
 
@@ -16,7 +16,7 @@ export function useCardManager() {
   const { currentLocale } = useLocaleText();
 
   const searchQuery = ref("");
-  const selectedTagFilter = ref<Tag | null>(null);
+  const selectedTagFilter = ref<TagId | null>(null);
   const filteredCards = computed(() => {
     let result = cards.value;
 
@@ -100,18 +100,16 @@ export function useCardManager() {
       loading.value = false;
     }
   }
-
-  const allUsedTags = computed(() => {
-    const tagMap = new Map<string, Tag>();
+  
+  /** 当前所有卡片使用到的标签 Id (去重, 用于筛选与标签选择) */
+  const allUsedTags = computed<TagId[]>(() => {
+    const ids = new Set<TagId>();
     for (const card of cards.value) {
       for (const tag of card.tags) {
-        const key = `${tag.namespace}:${tag.value}`;
-        if (!tagMap.has(key)) {
-          tagMap.set(key, tag);
-        }
+        ids.add(tag);
       }
     }
-    return Array.from(tagMap.values());
+    return Array.from(ids);
   })
 
   return {

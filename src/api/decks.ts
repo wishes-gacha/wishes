@@ -1,14 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
-import { DeckAssets, EventTag, LocalizedString, Origin, Tag } from "../types";
+import { DeckAssets, EventTag, LocalizedString, Origin, TagId } from "../types";
 
 /**
  * 卡片引用一律使用目标 Card 的 `global_id` (Uuid 字符串)
  */
 export type MembershipCondition =
-  | { type: "tag_all", tags: Tag[] }
-  | { type: "tag_any", tags: Tag[] }
-  | { type: "filter_tag_all", tags: Tag[] }
-  | { type: "filter_tag_any", tags: Tag[] }
+  | { type: "tag_all", tags: TagId[] }
+  | { type: "tag_any", tags: TagId[] }
+  | { type: "filter_tag_all", tags: TagId[] }
+  | { type: "filter_tag_any", tags: TagId[] }
   | { type: "include_ids", ids: string[] }
   | { type: "exclude_ids", ids: string[] };
 
@@ -18,10 +18,10 @@ export interface Membership {
 
 export type EventGroupCondition =
   | { type: "all" }
-  | { type: "tag_all", tags: Tag[] }
-  | { type: "tag_any", tags: Tag[] }
-  | { type: "filter_tag_all", tags: Tag[] }
-  | { type: "filter_tag_any", tags: Tag[] }
+  | { type: "tag_all", tags: TagId[] }
+  | { type: "tag_any", tags: TagId[] }
+  | { type: "filter_tag_all", tags: TagId[] }
+  | { type: "filter_tag_any", tags: TagId[] }
   | { type: "include_ids", ids: string[] }
   | { type: "exclude_ids", ids: string[] }
   // 以下规则未正式实现, 但保留声明
@@ -41,14 +41,14 @@ export interface DeckSummary {
   assets?: DeckAssets,
   members: Membership,
   event_groups: Record<EventTag, EventGroup>
-  tags: Tag[],
+  tags: TagId[],
 }
 
 export interface CreateDeckRequest {
   name: LocalizedString,
   members: Membership,
   event_groups: Record<EventTag, EventGroup>,
-  tags: Tag[],
+  tags: TagId[],
 }
 
 export interface UpdateDeckRequest {
@@ -56,7 +56,7 @@ export interface UpdateDeckRequest {
   name?: LocalizedString,
   members?: Membership,
   event_groups?: Record<EventTag, EventGroup>,
-  tags?: Tag[],
+  tags?: TagId[],
 }
 
 export type EditableCondition = MembershipCondition | EventGroupCondition;
