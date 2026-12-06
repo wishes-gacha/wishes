@@ -4,21 +4,16 @@
 //! 文本字段使用 `LocalizedString` (语言标签 -> 文本 的映射),
 //! 由前端按当前界面语言回退解析.
 //! 
-//! 数据格式 v3 起, 标签在领域层以 `TagId` 表示; 为了让前端在本版本无需改动,
-//! 本模块仍以 v2 的 `{ namespace, value }` 形式收发标签 (见 `interface::wire_v2`).
+//! 数据格式 v3 起, 对象标识统一为 `global_id`, 文本字段使用 `LocalizedString`,
+//! 标签使用 `TagId`; 标签的命名空间、技术键与多语言显示名由前端通过
+//! `get_tag_registry` 获取的注册表解析.
 
 use serde::{Deserialize, Serialize};
 
 use crate::{
     domain::{
-        card::{CardAssets, TaggedCard},
-        ids::GlobalId,
-        localized_string::LocalizedString,
-        origin::Origin,
-        tag_registry::TagRegistry,
-    },
-    infrastructure::registry::CardRegistry,
-    interface::wire_v2::TagView,
+        card::{CardAssets, TaggedCard}, ids::GlobalId, localized_string::LocalizedString, origin::Origin, tag_registry::{TagId, TagRegistry, sorted_tag_ids},
+    }, infrastructure::registry::CardRegistry,
 };
 
 /// 卡片摘要, 用于列表与详情展示.
@@ -53,7 +48,7 @@ pub struct CardSummary {
     pub assets: Option<CardAssets>,
 
     /// 标签 (按命名空间排序).
-    pub tags: Vec<TagView>,
+    pub tags: Vec<TagId>,
 }
 
 impl CardSummary {
@@ -81,7 +76,7 @@ impl CardSummary {
             content: card.content.clone(),
             title: card.title.clone(),
             assets: card.assets.clone(),
-            tags: TagView::list(tag_registry, card.tags.iter().copied()),
+            tags: sorted_tag_ids(card, tag_registry),
         }
     }
 
@@ -103,7 +98,7 @@ pub struct CardCreateRequest {
 
     /// 卡片标签.
     #[serde(default)]
-    pub tags: Vec<TagView>,
+    pub tags: Vec<TagId>,
 }
 
 
@@ -125,7 +120,7 @@ pub struct CardUpdateRequest {
 
     /// 新的卡片标签.
     #[serde(default)]
-    pub tags: Vec<TagView>,
+    pub tags: Vec<TagId>,
 
     /// 是否遮蔽.
     #[serde(default)]
