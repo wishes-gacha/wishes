@@ -7,6 +7,7 @@
 import type { BannerInfo } from '../types';
 import { useI18n } from 'vue-i18n';
 import { pickLocalized, useLocaleText } from '../composables/useLocaleText';
+import { useTagRegistry } from '../composables/useTagRegistry';
 
 defineProps<{
   bannerInfo: BannerInfo | null
@@ -19,6 +20,7 @@ defineEmits<{
 
 const { t } = useI18n();
 const { currentLocale } = useLocaleText();
+const { tagLabel } = useTagRegistry();
 </script>
 
 
@@ -30,10 +32,10 @@ const { currentLocale } = useLocaleText();
           <div class="banner-tags" v-if="bannerInfo">
             <span
               v-for="tag in bannerInfo.tags"
-              :key="`${tag.namespace}:${tag.value}`"
+              :key="tag"
               class="tag"
             >
-              {{ tag.value }}
+              {{ tagLabel(tag) }}
             </span>
           </div>
           <div class="detail-list" v-if="bannerInfo">

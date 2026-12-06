@@ -5,6 +5,7 @@ import type { EditableCondition } from '../../api/decks';
 import TagSelector from '../common/TagSelector.vue';
 import CardSelectorModal from './CardSelectorModal.vue';
 import { NSelect, SelectOption } from 'naive-ui';
+import { TagId } from '../../types.ts';
 
 
 const props = defineProps<{
@@ -63,7 +64,7 @@ function changeType(type: string) {
 }
 
 // 标签更新
-function updateTags(newTags: any[]) {
+function updateTags(newTags: TagId[]) {
   condition.value = { ...condition.value, tags: newTags } as EditableCondition;
 }
 

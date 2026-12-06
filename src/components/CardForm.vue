@@ -1,90 +1,81 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { LocalizedString, Tag } from '../types';
+import { LocalizedString, TagId } from '../types';
 import LocalizedInput from './common/LocalizedInput.vue';
+import { useTagRegistry } from '../composables/useTagRegistry.ts';
 
 const props = defineProps<{
   initialContent?: LocalizedString,
   initialTitle?: LocalizedString,
-  initialTags?: Tag[],
-  existingTags?: Tag[], // 所有已使用的标签（用于可选列表）
+  initialTags?: TagId[],
+  existingTags?: TagId[], // 所有已使用的标签（用于可选列表）
 }>();
 
 const emit = defineEmits<{
   (e: 'change', data: {
     content: LocalizedString,
     title: LocalizedString,
-    tags: Tag[],
+    tags: TagId[],
     valid: boolean
   }): void;
 }>();
 
 const { t } = useI18n();
+const { groupedTags, tagLabel, tagLabelWithNamespace, register } = useTagRegistry();
 
 // 表单数据
 const localContent = ref<LocalizedString>({ ...(props.initialContent ?? {}) });
 const localTitle = ref<LocalizedString>({ ...(props.initialTitle ?? {}) });
-const localTags = ref<Tag[]>([...(props.initialTags || [])]);
+const localTags = ref<TagId[]>([...(props.initialTags || [])]);
 
 // 新建标签输入
 const newNamespace = ref('');
 const newValue = ref('');
+const tagError = ref('');
 
 // 计算可选标签, 按命名空间分组, 排除已选的
 const availableTagsGrouped = computed(() => {
-  const selectedSet = new Set(localTags.value.map(t => `${t.namespace}:${t.value}`));
-  const groupMap = new Map<string, Tag[]>();
-  
-  (props.existingTags || []).forEach(tag => {
-    const key = `${tag.namespace}:${tag.value}`;
-    if (selectedSet.has(key)) return; // 已选的不显示
-    
-    if (!groupMap.has(tag.namespace)) {
-      groupMap.set(tag.namespace, []);
-    }
-    groupMap.get(tag.namespace)!.push(tag);
-  });
-  
-  // 排序
-  const sortedGroups = Array.from(groupMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  return sortedGroups.map(([namespace, tags]) => ({
-    namespace,
-    tags: tags.sort((a, b) => a.value.localeCompare(b.value))
-  }));
+  const selected = new Set(localTags.value);
+  return groupedTags(props.existingTags ?? [])
+    .map(group => ({ ...group, tags: group.tags.filter(tag => !selected.has(tag.id)) }))
+    .filter(group => group.tags.length > 0);
 });
 
 // 添加标签
-function addTag() {
+async function addTag() {
   const namespace = newNamespace.value.trim();
   const value = newValue.value.trim();
   if (!namespace || !value) return;
-  
-  // 检查是否已存在（包括已选和可选）
-  const exists = localTags.value.some(t => t.namespace === namespace && t.value === value) ||
-                 (props.existingTags || []).some(t => t.namespace === namespace && t.value === value);
-  if (exists) {
-    // 简单提示：可以选择 alert 或 toast，这里用 console
-    console.warn('标签已存在');
-    return;
+
+  tagError.value = '';
+  try {
+    const tag = await register(namespace, value);
+    if (!localTags.value.includes(tag.id)) {
+      localTags.value.push(tag.id);
+    }
+    newNamespace.value = '';
+    newValue.value = '';
+  } catch (e) {
+    tagError.value = t('card.tagRegistryFailed', { error: String(e) })
   }
+
   
-  localTags.value.push({ namespace, value });
-  newNamespace.value = '';
-  newValue.value = '';
 }
 
 // 移除标签
-function removeTag(tag: Tag) {
-  const index = localTags.value.findIndex(t => t.namespace === tag.namespace && t.value === tag.value);
+function removeTag(tag: TagId) {
+  const index = localTags.value.indexOf(tag);
   if (index !== -1) {
     localTags.value.splice(index, 1);
   }
 }
 
 // 添加可选标签
-function addAvailableTag(tag: Tag) {
-  localTags.value.push({ ...tag });
+function addAvailableTag(tag: TagId) {
+  if (!localTags.value.includes(tag)) {
+    localTags.value.push(tag);
+  }
 }
 
 // 监听变化通知父组件
@@ -92,7 +83,7 @@ watch([localContent, localTitle, localTags], () => {
   emit('change', {
     content: { ...localContent.value },
     title: Object.keys(localTitle.value).length ? { ...localTitle.value } : {},
-    tags: localTags.value,
+    tags: [...localTags.value],
     valid: Object.values(localContent.value).some(v => v.trim().length > 0),
   });
 }, { deep: true, immediate: true });
@@ -123,8 +114,8 @@ const nameValid = computed(() =>
     <div class="form-group">
       <label>{{ t('card.tags') }}</label>
       <div class="selected-tags">
-        <span v-for="tag in localTags" :key="`${tag.namespace}:${tag.value}`" class="tag-item">
-          {{ tag.namespace }}: {{ tag.value }}
+        <span v-for="tag in localTags" :key="tag" class="tag-item">
+          {{ tagLabelWithNamespace(tag) }}
           <button class="tag-remove" @click="removeTag(tag)">✕</button>
         </span>
         <span v-if="localTags.length === 0" class="no-tags">{{ t('card.noTags') }}</span>
@@ -135,16 +126,17 @@ const nameValid = computed(() =>
     <div class="form-group" v-if="availableTagsGrouped.length > 0">
       <label>{{ t('card.availableTags') }}</label>
       <div class="available-tags-wrapper">
-        <div v-for="group in availableTagsGrouped" :key="group.namespace" class="tag-group">
-          <span class="group-label">{{ group.namespace }}</span>
+        <div v-for="group in availableTagsGrouped" :key="group.id" class="tag-group">
+          <span class="group-label">{{ group.label }}</span>
           <div class="group-tags">
             <span
               v-for="tag in group.tags"
-              :key="`${tag.namespace}:${tag.value}`"
+              :key="tag.id"
               class="available-tag"
-              @click="addAvailableTag(tag)"
+              :title="tag.value"
+              @click="addAvailableTag(tag.id)"
             >
-              {{ tag.value }}
+              {{ tagLabel(tag.id) }}
             </span>
           </div>
         </div>
@@ -170,6 +162,7 @@ const nameValid = computed(() =>
         />
         <button class="btn-add-tag" @click="addTag">{{ t('card.addTag') }}</button>
       </div>
+      <span v-if="tagError" class="tag-error">{{ tagError }}</span>
     </div>
   </div>
 </template>
@@ -366,5 +359,10 @@ const nameValid = computed(() =>
 }
 .btn-add-tag:hover {
   background: #3d9bff;
+}
+
+.tag-error {
+  font-size: 1.1rem;
+  color: #e74c3c;
 }
 </style>

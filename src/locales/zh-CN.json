@@ -90,6 +90,7 @@
     "namespacePlaceholder": "命名空间",
     "valuePlaceholder": "值",
     "addTag": "+ 添加",
+    "tagRegisterFailed": "注册标签失败: {error}",
     "searchPlaceholder": "搜索卡片内容...",
     "totalCounter": "总数 {filtered} / {total}",
     "filterTags": "筛选标签",

@@ -1,73 +1,73 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { Tag } from '../../types';
+import type { TagId } from '../../types';
+import { useTagRegistry } from '../../composables/useTagRegistry';
 
 const props = defineProps<{
-  modelValue: Tag[];
-  existingTags?: Tag[]; // 可选的全量标签列表，若未提供则通过内部维护
+  modelValue: TagId[];
+  existingTags?: TagId[]; // 可选的全量标签列表，若未提供则通过内部维护
 }>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: Tag[]): void;
+  (e: 'update:modelValue', value: TagId[]): void;
 }>();
 
 const { t } = useI18n();
+const { groupedTags, tagLabel, tagLabelWithNamespace, register } = useTagRegistry();
 
-const localTags = ref<Tag[]>([...props.modelValue]);
+const localTags = ref<TagId[]>([...props.modelValue]);
 const newNamespace = ref('');
 const newValue = ref('');
+const error = ref('');
 
 watch(() => props.modelValue, (val) => {
   localTags.value = [...val];
 }, { deep: true });
 
-// 计算可选标签 (从 existingTags 中排除已选)
+// 计算可选标签 (按命名空间分组, 排除已选)
 const availableTagsGrouped = computed(() => {
-  const selectedSet = new Set(localTags.value.map(t => `${t.namespace}:${t.value}`));
-  const groupMap = new Map<string, Tag[]>();
-  (props.existingTags || []).forEach(tag => {
-    const key = `${tag.namespace}:${tag.value}`;
-    if (selectedSet.has(key)) return;
-    if (!groupMap.has(tag.namespace)) {
-      groupMap.set(tag.namespace, []);
-    }
-    groupMap.get(tag.namespace)!.push(tag);
-  });
-  return Array.from(groupMap.entries()).sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([namespace, tags]) => ({
-      namespace,
-      tags: tags.sort((a, b) => a.value.localeCompare(b.value))
-    }));
+  const selected = new Set(localTags.value);
+  return groupedTags(props.existingTags ?? [])
+    .map(group => ({ ...group, tags: group.tags.filter(tag => !selected.has(tag.id)) }))
+    .filter(group => group.tags.length > 0);
 });
 
-function addTag() {
-  const ns = newNamespace.value.trim();
-  const val = newValue.value.trim();
-  if (!ns || !val) return;
-  const exists = localTags.value.some(t => t.namespace === ns && t.value === val);
-  if (exists) return;
-  localTags.value.push({ namespace: ns, value: val });
-  newNamespace.value = '';
-  newValue.value = '';
-  emitUpdate();
+async function addTag() {
+  const namespace = newNamespace.value.trim();
+  const value = newValue.value.trim();
+  if (!namespace || !value) return;
+
+  error.value = '';
+  try {
+    const tag = await register(namespace, value);
+    if (!localTags.value.includes(tag.id)) {
+      localTags.value.push(tag.id);
+      emitUpdate();
+    }
+    newNamespace.value = '';
+    newValue.value = '';
+  } catch (e) {
+    error.value = t('card.tagRegisterFailed', { error: String(e)});
+  }
 }
 
-function removeTag(tag: Tag) {
-  const idx = localTags.value.findIndex(t => t.namespace === tag.namespace && t.value === tag.value);
+function removeTag(tag: TagId) {
+  const idx = localTags.value.indexOf(tag);
   if (idx !== -1) {
     localTags.value.splice(idx, 1);
     emitUpdate();
   }
 }
 
-function addAvailableTag(tag: Tag) {
-  localTags.value.push({ ...tag });
+function addAvailableTag(tag: TagId) {
+  if (localTags.value.includes(tag)) return;
+  localTags.value.push(tag);
   emitUpdate();
 }
 
 function emitUpdate() {
-  emit('update:modelValue', localTags.value);
+  emit('update:modelValue', [...localTags.value]);
 }
 </script>
 
@@ -75,8 +75,8 @@ function emitUpdate() {
   <div class="tag-selector">
     <!-- 已选标签 -->
     <div class="selected-tags">
-      <span v-for="tag in localTags" :key="`${tag.namespace}:${tag.value}`" class="tag-item">
-        {{ tag.namespace }}: {{ tag.value }}
+      <span v-for="tag in localTags" :key="tag" class="tag-item">
+        {{ tagLabelWithNamespace(tag) }}
         <button class="tag-remove" @click="removeTag(tag)">✕</button>
       </span>
       <span v-if="localTags.length === 0" class="no-tags">{{ t('card.noTags') }}</span>
@@ -84,16 +84,17 @@ function emitUpdate() {
 
     <!-- 可选标签 -->
     <div v-if="availableTagsGrouped.length > 0" class="available-tags-wrapper">
-      <div v-for="group in availableTagsGrouped" :key="group.namespace" class="tag-group">
-        <span class="group-label">{{ group.namespace }}</span>
+      <div v-for="group in availableTagsGrouped" :key="group.id" class="tag-group">
+        <span class="group-label">{{ group.label }}</span>
         <div class="group-tags">
           <span
             v-for="tag in group.tags"
-            :key="`${tag.namespace}:${tag.value}`"
+            :key="tag.id"
             class="available-tag"
-            @click="addAvailableTag(tag)"
+            :title="tag.value"
+            @click="addAvailableTag(tag.id)"
           >
-            {{ tag.value }}
+            {{ tagLabel(tag.id) }}
           </span>
         </div>
       </div>
@@ -116,6 +117,7 @@ function emitUpdate() {
       />
       <button class="btn-add-tag" @click="addTag">{{ t('card.addTag') }}</button>
     </div>
+    <span v-if="error" class="tag-error">{{ error }}</span>
   </div>
 </template>
 
@@ -156,6 +158,10 @@ function emitUpdate() {
   color: #4a5a70;
   font-size: 1.1rem;
 }
+.tag-error {
+  color: #e74c3c;
+  font-size: 1rem;
+}
 .available-tags-wrapper {
   background: #0b0e14;
   border-radius: 8px;
@@ -182,7 +188,6 @@ function emitUpdate() {
   font-size: 1.1rem;
   font-weight: bold;
   color: #4a5a70;
-  text-transform: uppercase;
 }
 .group-tags {
   display: flex;

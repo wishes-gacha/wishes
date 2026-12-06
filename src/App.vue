@@ -14,6 +14,7 @@ import { pickLocalized } from "./composables/useLocaleText.ts";
 import type { WishResponse } from "./types.ts";
 import WishResultOverlay from "./components/WishResultOverlay.vue";
 import { GlobalThemeOverrides, NConfigProvider, darkTheme, NDialogProvider, NMessageProvider, createDiscreteApi } from "naive-ui";
+import { useTagRegistry } from "./composables/useTagRegistry.ts";
 
 const {
   banners,
@@ -27,6 +28,9 @@ const {
 } = useWish();
 
 const selectedBannerId = ref<string | null>(null);
+
+const { ensureLoaded } = useTagRegistry();
+ensureLoaded().catch((e) => console.error("加载标签注册表失败", e));
 
 // 初始化加载
 loadBanners();

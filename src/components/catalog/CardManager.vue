@@ -3,12 +3,13 @@ import { computed, onMounted, ref, h } from 'vue';
 import { useCardManager } from '../../composables/useCardManager';
 import { CardCreateRequest, CardSummary, CardUpdateRequest, getCardReferencingDecks } from '../../api/card';
 import type { DeckReference } from '../../api/card';
-import { LocalizedString, Tag } from '../../types';
+import { LocalizedString, TagId } from '../../types';
 import CardForm from '../CardForm.vue';
 import { useTagStyles } from '../../composables/useTagStyles.ts';
 import { useMessage, useDialog } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { originLabel, shortGlobalId, useLocaleText } from '../../composables/useLocaleText.ts';
+import { useTagRegistry } from '../../composables/useTagRegistry.ts';
 
 const {
   cards,
@@ -29,6 +30,7 @@ const message = useMessage();
 const dialog = useDialog();
 const { t } = useI18n();
 const { pickLocalized } = useLocaleText();
+const { groupedTags, tagLabel, tagLabelWithNamespace, tagClass } = useTagRegistry();
 
 // 选中卡片
 const selectedCard = ref<CardSummary | null>(null);
@@ -51,27 +53,12 @@ const deleting = ref(false);
 
 // 标签筛选浮窗
 const showTagFilterPopup = ref(false);
-const selectedFilterTags = ref<Tag[]>([]);
+const selectedFilterTags = ref<TagId[]>([]);
 
 // 标签筛选模式: 所有标签包含/任意标签包含
 const tagFilterMode = ref<'AND' | 'OR'>('AND');
 
-const tagGroups = computed(() => {
-  const groupMap = new Map<string, Tag[]>();
-
-  allUsedTags.value.forEach(tag => {
-    if (!groupMap.has(tag.namespace)) {
-      groupMap.set(tag.namespace, []);
-    }
-    groupMap.get(tag.namespace)!.push(tag);
-  });
-
-  const sortedGroups = Array.from(groupMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  return sortedGroups.map(([namespace, tags]) => ({
-    namespace,
-    tags: tags.sort((a, b) => a.value.localeCompare(b.value))
-  }));
-})
+const tagGroups = computed(() => groupedTags(allUsedTags.value));
 
 // 过滤后的卡片
 const finalFilteredCards = computed(() => {
@@ -81,16 +68,12 @@ const finalFilteredCards = computed(() => {
     if (tagFilterMode.value === 'AND') {
       // 要求卡片包含所有选中标签
       result = result.filter(card =>
-        selectedFilterTags.value.every(filterTag => 
-          card.tags.some(t => t.namespace === filterTag.namespace && t.value === filterTag.value)
-        )
+        selectedFilterTags.value.every(tag => card.tags.includes(tag))
       );
     } else {
       // 要求卡片至少包含一个选中的标签
       result = result.filter(card => 
-        selectedFilterTags.value.some(filterTag =>
-          card.tags.some(t => t.namespace === filterTag.namespace && t.value === filterTag.value)
-        )
+        selectedFilterTags.value.some(tag => card.tags.includes(tag))
       );
     }
   }
@@ -159,7 +142,7 @@ function closeModal() {
   showModal.value = false;
 }
 
-function onFormChanged(data: { content: LocalizedString, title: LocalizedString, tags: Tag[], valid: boolean }) {
+function onFormChanged(data: { content: LocalizedString, title: LocalizedString, tags: TagId[], valid: boolean }) {
   formData.value = {
     content: data.content,
     title: data.title,
@@ -262,30 +245,9 @@ async function confirmDelete(card: CardSummary) {
   deleting.value = false;
 }
 
-// function closeDeleteConfirm() {
-//   showDeleteConfirm.value = false;
-//   deletingCard.value = null;
-//   referencingDecks.value = [];
-// }
-
-// async function handleDelete() {
-//   if (!deletingCard.value) return;
-//   const id = deletingCard.value.global_id;
-//   try {
-//     await remove(id);
-//     if (selectedCard.value?.global_id === id) clearSelected();
-//     closeDeleteConfirm();
-//     message.success(t('card.deleteSuccess'))
-//   } catch (e) {
-//     message.error(t("card.deleteFailed", { error: e }));
-//   }
-// }
-
 // 标签筛选相关
-function toggleTagFilter(tag: Tag) {
-  const index = selectedFilterTags.value.findIndex(
-    t => t.namespace === tag.namespace && t.value === tag.value
-  );
+function toggleTagFilter(tag: TagId) {
+  const index = selectedFilterTags.value.indexOf(tag);
   if (index !== -1) {
     selectedFilterTags.value.splice(index, 1);
   } else {
@@ -347,17 +309,17 @@ const selectedCardTagClasses = computed(() => {
             <button class="filter-clear" @click="clearTagFilters">{{ t('card.clear') }}</button>
           </div>
           <div class="filter-popup-tags">
-            <div v-for="group in tagGroups" :key="group.namespace" class="filter-tag-group">
-              <span class="filter-group-label">{{ group.namespace }}</span>
+            <div v-for="group in tagGroups" :key="group.id" class="filter-tag-group">
+              <span class="filter-group-label">{{ group.label }}</span>
               <div class="filter-group-tags">
                 <span
                   v-for="tag in group.tags"
-                  :key="`${tag.namespace}:${tag.value}`"
+                  :key="tag.id"
                   class="filter-tag"
-                  :class="{ active: selectedFilterTags.some(t => t.namespace === tag.namespace && t.value === tag.value) }"
-                  @click="toggleTagFilter(tag)"
+                  :class="{ active: selectedFilterTags.includes(tag.id) }"
+                  @click="toggleTagFilter(tag.id)"
                 >
-                  {{ tag.value }}
+                  {{ tagLabel(tag.id) }}
                 </span>
               </div>
             </div>
@@ -396,10 +358,11 @@ const selectedCardTagClasses = computed(() => {
               <div class="card-tags-preview">
                 <span
                   v-for="tag in card.tags.slice(0, 3)"
-                  :key="`${tag.namespace}:${tag.value}`"
+                  :key="tag"
                   class="tag"
+                  :class="tagClass(tag)"
                 >
-                  {{ tag.value }}
+                  {{ tagLabel(tag) }}
                 </span>
                 <span v-if="card.tags.length > 3" class="tag-more">+{{ card.tags.length - 3 }}</span>
               </div>
@@ -443,11 +406,11 @@ const selectedCardTagClasses = computed(() => {
           <div class="detail-tags">
             <span
               v-for="(tag, index) in selectedCard.tags"
-              :key="`${tag.namespace}:${tag.value}`"
+              :key="tag"
               class="detail-tag"
               :class="selectedCardTagClasses[index]"
               >
-              {{ tag.namespace }}: {{ tag.value }}
+              {{ tagLabelWithNamespace(tag) }}
             </span>
           </div>
           <div class="detail-actions">

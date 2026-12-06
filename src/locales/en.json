@@ -90,6 +90,7 @@
     "namespacePlaceholder": "Namespace",
     "valuePlaceholder": "Value",
     "addTag": "+ Add",
+    "tagRegisterFailed": "Failed to register tag: {error}",
     "searchPlaceholder": "Search cards…",
     "totalCounter": "Total {filtered} / {total}",
     "filterTags": "Filter Tags",

@@ -90,6 +90,7 @@
     "namespacePlaceholder": "名前空間",
     "valuePlaceholder": "値",
     "addTag": "＋ 追加",
+    "tagRegisterFailed": "タグの登録に失敗しました: {error}",
     "searchPlaceholder": "カード内容を検索…",
     "totalCounter": "合計 {filtered} / {total}",
     "filterTags": "タグで絞り込み",

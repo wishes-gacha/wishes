@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { listCards } from '../../api/card';
 import type { CardSummary } from '../../api/card';
 import { allLocalizedValues, pickLocalized, useLocaleText } from '../../composables/useLocaleText';
+import { useTagRegistry } from '../../composables/useTagRegistry';
 
 const props = defineProps<{
   initialSelectedIds: string[];
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const { currentLocale } = useLocaleText();
+const { getTag, namespaceName, tagLabel } = useTagRegistry();
 
 const cards = ref<CardSummary[]>([]);
 const searchQuery = ref('');
@@ -32,10 +34,13 @@ const searchTokens = computed<string[]>(() => {
 /** 单个关键词是否命中卡片: 匹配任意语言的内容 / 称号 / 标签命名空间 / 标签值 */
 function matchesToken(card: CardSummary, token: string): boolean {
   if (allLocalizedValues(card.content).some(text => text.toLowerCase().includes(token))) return true;
-  return card.tags.some(tag =>
-    tag.namespace.toLowerCase().includes(token) ||
-    tag.value.toLowerCase().includes(token)
-  );
+  return card.tags.some(tagId => {
+    const tag = getTag(tagId);
+    if (!tag) return false;
+    return namespaceName(tag.namespace).toLocaleLowerCase().includes(token)
+      || tag.value.toLocaleLowerCase().includes(token)
+      || tagLabel(tagId).toLocaleLowerCase().includes(token);
+  })
 }
 
 /** 过滤: 所有关键词都命中才算匹配 (AND) */
@@ -194,11 +199,11 @@ function close() {
             <div class="card-tags">
               <span
                 v-for="tag in card.tags.slice(0, 2)"
-                :key="`${tag.namespace}:${tag.value}`"
+                :key="tag"
                 class="tag"
               >
                 <span
-                  v-for="(seg, i) in tagSegments(tag.value)"
+                  v-for="(seg, i) in tagSegments(tagLabel(tag))"
                   :key="i"
                   :class="{ hl: seg.matched }"
                 >{{ seg.text }}</span>
