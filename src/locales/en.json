@@ -198,12 +198,6 @@
     "selectedCount": "{count} selected",
     "confirmSelection": "Confirm Selection"
   },
-  "eventTag": {
-    "standard": "Standard",
-    "up": "Rate-Up",
-    "fes": "Festival Limited",
-    "appoint": "Appointed"
-  },
   "localizedInput": {
     "panelTitle": "Input Other Languages"
   },
