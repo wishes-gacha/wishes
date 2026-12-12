@@ -22,9 +22,11 @@ const loaded = ref(false);
 const loading = ref(false);
 let loadPromise: Promise<void> | null = null;
 
+/** TagId -> 标签实例的映射 */
 const tagMap = computed<Map<TagId, TagEntity>>(
   () => new Map(registry.value.tags.map(tag => [tag.id, tag]))
 );
+/** TagNamespaceId -> 标签命名空间实例的映射 */
 const namespaceMap = computed<Map<NamespaceId, TagNamespace>>(
   () => new Map(registry.value.namespaces.map(namespace => [namespace.id, namespace]))
 );

@@ -45,6 +45,7 @@ export interface TagEntity {
   namespace: NamespaceId,
   value: string,
   display: LocalizedString,
+  origin: Origin,
 }
 
 /**
@@ -54,6 +55,7 @@ export interface TagNamespace {
   id: NamespaceId,
   name: string,
   display: LocalizedString,
+  origin: Origin,
 }
 
 /**
