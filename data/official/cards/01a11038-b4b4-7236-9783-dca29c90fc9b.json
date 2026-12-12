@@ -2,7 +2,9 @@
   "global_id": "01a11038-b4b4-7236-9783-dca29c90fc9b",
   "origin": "official",
   "content": {
-    "zh-CN": "智库"
+    "zh-CN": "智库",
+    "en": "Data Bank",
+    "ja": "データバンク"
   },
   "tags": [
     "f770207e-6742-5eba-8e87-42e2948abd37",
