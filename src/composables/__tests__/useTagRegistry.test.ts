@@ -14,8 +14,8 @@ vi.mock("vue-i18n", () => ({
 
 const baseRegistry: TagRegistry = {
   namespaces: [
-    { id: "ns-game", name: "game", display: { "zh-CN": "游戏", en: "Game" } },
-    { id: "ns-element", name: "element", display: {} },
+    { id: "ns-game", name: "game", display: { "zh-CN": "游戏", en: "Game" }, origin: "official" },
+    { id: "ns-element", name: "element", display: {}, origin: "official"},
   ],
   tags: [
     {
@@ -23,8 +23,15 @@ const baseRegistry: TagRegistry = {
       namespace: "ns-game",
       value: "genshin",
       display: { "zh-CN": "原神", en: "Genshin Impact" },
+      origin: "official"
     },
-    { id: "tag-fire", namespace: "ns-element", value: "fire", display: {} },
+    { 
+      id: "tag-fire",
+      namespace: "ns-element",
+      value: "fire",
+      display: {},
+      origin: "official"
+    },
   ],
 };
 
@@ -100,10 +107,10 @@ describe("useTagRegistry", () => {
 
   it("查询 event 命名空间下的活动标签", async () => {
     const withEvent: TagRegistry = {
-      namespaces: [{ id: "ns-event", name: "event", display: {} }],
+      namespaces: [{ id: "ns-event", name: "event", display: {}, origin: "official" }],
       tags: [
-        { id: "tag-up", namespace: "ns-event", value: "up", display: { "zh-CN": "概率提升" } },
-        { id: "tag-std", namespace: "ns-event", value: "standard", display: {} },
+        { id: "tag-up", namespace: "ns-event", value: "up", display: { "zh-CN": "概率提升" }, origin: "official" },
+        { id: "tag-std", namespace: "ns-event", value: "standard", display: {}, origin: "official" },
       ],
     };
     (getTagRegistry as ReturnType<typeof vi.fn>).mockResolvedValue(withEvent);
