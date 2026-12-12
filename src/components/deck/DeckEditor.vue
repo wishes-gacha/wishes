@@ -2,18 +2,18 @@
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { DeckSummary, EventGroup, Membership } from '../../api/decks';
-import type { EventTag, Tag, LocalizedString } from '../../types';
+import type { EventTag, TagId, LocalizedString } from '../../types';
 import TagSelector from '../common/TagSelector.vue';
 import ConditionEditor from '../deck/ConditionEditor.vue';
-import { eventTagLabel } from '../../constants/eventTags.ts';
 import EventGroupModal from './EventGroupModal.vue';
 import { useDialog } from 'naive-ui';
 import { cloneDeep } from 'lodash-es';
 import { DEFAULT_DATA_LOCALE } from '../../composables/useLocaleText.ts';
+import { useTagRegistry } from '../../composables/useTagRegistry.ts';
 
 interface DeckFormData {
   name: LocalizedString, 
-  tags: Tag[],
+  tags: TagId[],
   members: Membership,
   event_groups: Record<EventTag, EventGroup>,
 }
@@ -65,6 +65,7 @@ const showEventGroupModal = ref(false);
 
 const dialog = useDialog();
 const { t } = useI18n();
+const { tagLabel, tagValue } = useTagRegistry();
 
 function onEventGroupConfirm(tag: EventTag) {
   if (!formData.event_groups[tag]) {
@@ -103,8 +104,8 @@ function removeEventGroup(key: EventTag) {
   confirmDelete({
     title: t('deck.deleteEventGroupTitle'),
     content: condCount > 0
-      ? t('deck.deleteEventGroupWithConds', { tag: key, count: condCount })
-      : t('deck.deleteEventGroup', { tag: key }),
+      ? t('deck.deleteEventGroupWithConds', { tag: tagLabel(key), count: condCount })
+      : t('deck.deleteEventGroup', { tag: tagLabel(key) }),
       onConfirm: () => {
         delete formData.event_groups[key];
       }
@@ -197,10 +198,8 @@ function save() {
         <div v-for="(group, eventTag) in formData.event_groups" :key="eventTag" class="event-group">
           <div class="event-group-header">
             <div class="event-tag">
-              {{ eventTag }}
-              <span v-if="eventTagLabel(t, eventTag)" class="event-tag-hint">
-                 {{ eventTagLabel(t, eventTag) }}
-              </span>
+              {{ tagLabel(eventTag) }}
+              <span class="event-tag-hint">{{ tagValue(eventTag) }}</span>
             </div>
             <button class="btn-remove-group" @click="removeEventGroup(eventTag)">{{ t('deck.removeGroup') }}</button>
           </div>

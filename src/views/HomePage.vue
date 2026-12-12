@@ -8,6 +8,7 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { BannerSummary } from '../types';
 import { pickLocalized, useLocaleText } from '../composables/useLocaleText';
+import { useTagRegistry } from '../composables/useTagRegistry';
 
 defineEmits<{
   (e: "select-banner", bannerId: string): void
@@ -19,6 +20,7 @@ defineProps<{
 
 const { t } = useI18n();
 const { currentLocale } = useLocaleText();
+const { tagLabel } = useTagRegistry();
 
 
 // 背景光晕实现
@@ -67,10 +69,10 @@ const resetGlow = () => {
         <div class="banner-tags">
           <span
             v-for="tag in banner.tags"
-            :key="`${tag.namespace}:${tag.value}`"
+            :key="tag"
             class="tag"
           >
-            {{ tag.value }}
+            {{ tagLabel(tag) }}
           </span>
         </div>
       </div>

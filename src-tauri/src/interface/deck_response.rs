@@ -10,16 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     domain::{
-        deck::{DeckAssets, TaggedDeck},
-        ids::GlobalId,
-        localized_string::LocalizedString,
-        origin::Origin,
-        tag_registry::TagRegistry,
-    },
-    infrastructure::registry::DeckRegistry,
-    interface::wire_v2::{
-        event_groups_from_domain, EventGroupView, MembershipView, TagView,
-    },
+        deck::{DeckAssets, EventGroup, Membership, TaggedDeck}, ids::GlobalId, localized_string::LocalizedString, origin::Origin, tag::EventTag, tag_registry::{TagId, TagRegistry, sorted_tag_ids},
+    }, infrastructure::registry::DeckRegistry
 };
 
 
@@ -45,13 +37,13 @@ pub struct DeckSummary {
     pub assets: Option<DeckAssets>,
 
     /// 成员规则.
-    pub members: MembershipView,
+    pub members: Membership,
 
     /// 活动标签分组.
-    pub event_groups: HashMap<String, EventGroupView>,
+    pub event_groups: HashMap<EventTag, EventGroup>,
 
     /// 标签 (按命名空间排序).
-    pub tags: Vec<TagView>,
+    pub tags: Vec<TagId>,
     
 }
 
@@ -74,9 +66,9 @@ impl DeckSummary {
             forked_from_name,
             name: deck.name.clone(),
             assets: deck.assets.clone(),
-            members: MembershipView::from_domain(&deck.members, tag_registry),
-            event_groups: event_groups_from_domain(&deck.event_groups, tag_registry),
-            tags: TagView::list(tag_registry, deck.tags.iter().copied()),
+            members: deck.members.clone(),
+            event_groups: deck.event_groups.clone(),
+            tags: sorted_tag_ids(deck, tag_registry),
         }
     }
 }
@@ -89,15 +81,15 @@ pub struct CreateDeckRequest {
     pub name: LocalizedString,
 
     /// 成员规则.
-    pub members: MembershipView,
+    pub members: Membership,
     
     /// 活动标签分组.
     #[serde(default)]
-    pub event_groups: HashMap<String, EventGroupView>,
+    pub event_groups: HashMap<EventTag, EventGroup>,
 
     /// 标签.
     #[serde(default)]
-    pub tags: Vec<TagView>,
+    pub tags: Vec<TagId>,
 }
 
 
@@ -116,13 +108,13 @@ pub struct UpdateDeckRequest {
 
     /// 新成员规则.
     #[serde(default)]
-    pub members: Option<MembershipView>,
+    pub members: Option<Membership>,
     
     /// 新活动标签分组.
     #[serde(default)]
-    pub event_groups: Option<HashMap<String, EventGroupView>>,
+    pub event_groups: Option<HashMap<EventTag, EventGroup>>,
     
     /// 新标签.
     #[serde(default)]
-    pub tags: Option<Vec<TagView>>,
+    pub tags: Option<Vec<TagId>>,
 }

@@ -90,6 +90,7 @@
     "namespacePlaceholder": "Namespace",
     "valuePlaceholder": "Value",
     "addTag": "+ Add",
+    "tagRegisterFailed": "Failed to register tag: {error}",
     "searchPlaceholder": "Search cards…",
     "totalCounter": "Total {filtered} / {total}",
     "filterTags": "Filter Tags",
@@ -196,12 +197,6 @@
     "clearSearch": "Clear",
     "selectedCount": "{count} selected",
     "confirmSelection": "Confirm Selection"
-  },
-  "eventTag": {
-    "standard": "Standard",
-    "up": "Rate-Up",
-    "fes": "Festival Limited",
-    "appoint": "Appointed"
   },
   "localizedInput": {
     "panelTitle": "Input Other Languages"

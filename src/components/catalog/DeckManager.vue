@@ -5,6 +5,7 @@ import { useDeckManager } from '../../composables/useDeckManager';
 import DeckEditor from '../deck/DeckEditor.vue';
 import { useDialog, useMessage } from 'naive-ui';
 import { originLabel, pickLocalized, shortGlobalId } from '../../composables/useLocaleText.ts';
+import { useTagRegistry } from '../../composables/useTagRegistry.ts';
 
 const {
   decks,
@@ -19,6 +20,7 @@ const {
 } = useDeckManager();
 
 const { t } = useI18n();
+const { tagLabel } = useTagRegistry();
 
 // 编辑状态
 const editingDeckId = ref<string | null>(null);
@@ -147,10 +149,10 @@ onMounted(() => {
                   <span v-if="deck.tags && deck.tags.length === 0" class="no-tags">{{ t('deck.noTags') }}</span>
                   <span
                     v-for="tag in deck.tags"
-                    :key="`${tag.namespace}:${tag.value}`"
+                    :key="tag"
                     class="tag"
                   >
-                    {{ tag.value }}
+                    {{ tagLabel(tag) }}
                   </span>
                 </div>
               </div>

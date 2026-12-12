@@ -91,6 +91,8 @@ ROOT    = v5(UUID_NAMESPACE_DNS, "wishes.gacha")
 - **数据文件**：`tags` 字段是 `TagId` 数组；卡组的 `event_groups` 以 `TagId` 为键，
   且键必须属于 `event` 命名空间。
 - **加载器**：出现注册表中不存在的 `TagId` 视为**硬错误**，并报告所在文件。
+- **前端**：启动时通过 `get_tag_registry` 拉取注册表快照，用于显示名、分组与 CSS 类名；
+  自由输入的新标签通过 `register_tag` 解析或注册。
 - **用户标签**：`data/local/tag_registry.json` 只保存用户新增的命名空间与标签；
   标签 Id 为 Uuid v7，没有翻译时前端回退显示 `value`。
 - **漂移测试**：`tests/tag_registry_tests.rs` 会校验本文两张表、代码常量、

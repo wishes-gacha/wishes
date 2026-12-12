@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { CardAssets, LocalizedString, Origin, Tag } from "../types";
+import { CardAssets, LocalizedString, Origin, TagId } from "../types";
 
 /**
  * 卡片信息
@@ -14,7 +14,7 @@ export interface CardSummary {
   content: LocalizedString,
   title?: LocalizedString,
   assets?: CardAssets,
-  tags: Tag[],
+  tags: TagId[],
 }
 
 /**
@@ -23,7 +23,7 @@ export interface CardSummary {
 export interface CardCreateRequest {
   content: LocalizedString,
   title?: LocalizedString,
-  tags: Tag[],
+  tags: TagId[],
 }
 
 /**
@@ -33,7 +33,7 @@ export interface CardUpdateRequest {
   global_id: string,
   content: LocalizedString,
   title?: LocalizedString,
-  tags: Tag[],
+  tags: TagId[],
   shadow?: boolean,
 }
 
@@ -49,7 +49,7 @@ export async function listCards(): Promise<CardSummary[]> {
   return await invoke<CardSummary[]>("list_cards");
 }
 
-export async function listCardsByTags(tags: Tag[]): Promise<CardSummary[]> {
+export async function listCardsByTags(tags: TagId[]): Promise<CardSummary[]> {
   return await invoke<CardSummary[]>("list_cards_by_tags", { tags });
 }
 

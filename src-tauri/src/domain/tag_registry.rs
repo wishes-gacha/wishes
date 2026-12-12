@@ -43,7 +43,7 @@ use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{domain::{localized_string::{DEFAULT_LOCALE, LocalizedString}, origin::Origin}, utils::path::atomic_write_json};
+use crate::{domain::{localized_string::{DEFAULT_LOCALE, LocalizedString}, origin::Origin, tag::Tagged}, utils::path::atomic_write_json};
 
 
 /// 用户标签注册表的文件名 (位于 `data/local/` 下).
@@ -832,4 +832,10 @@ fn is_builtin_tag(id: TagId) -> bool {
 /// 用户标签注册表的默认路径 (`<local_dir>/tag_registry.json`).
 pub fn registry_file_path(local_dir: &Path) -> PathBuf {
     local_dir.join(TAG_REGISTRY_FILE_NAME)
+}
+
+pub fn sorted_tag_ids<T>(obj: &Tagged<T>, registry: &TagRegistry) -> Vec<TagId> {
+    let mut tags: Vec<_> = obj.tags.iter().copied().collect();
+    registry.sort_ids(&mut tags);
+    tags
 }

@@ -17,11 +17,11 @@ use dashmap::DashMap;
 use rand::{SeedableRng, rngs::ChaCha12Rng, seq::IndexedRandom};
 use crate::{
     app::logic_engine::LogicEngine, domain::{
-        banner::BannerRuntimeState, ids::{GlobalId, UserId}, tag_registry::TagRegistry, wish_result::WishResult,
+        banner::{BannerRuntimeState}, ids::{GlobalId, UserId}, tag_registry::{TagRegistry, sorted_tag_ids}, wish_result::WishResult,
     }, infrastructure::{
         registry::{BannerRegistry, CardRegistry, DeckRegistry, LogicRegistry},
         repository::state_repo::StateRepository,
-    }, interface::{banner_info::{BannerInfo, BannerSummary}, wire_v2::TagView},
+    }, interface::banner_info::{BannerInfo, BannerSummary}
 };
 
 
@@ -282,7 +282,7 @@ impl BannerService {
         Ok(BannerInfo {
             global_id: banner.global_id,
             name: banner.name.clone(),
-            tags: TagView::list(&self.tag_registry, banner.tags.iter().copied()),
+            tags: sorted_tag_ids(&banner, &self.tag_registry),
             deck_id: deck.global_id,
             logic_id: logic_def.global_id,
             deck_name: deck.name.clone(),

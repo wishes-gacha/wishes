@@ -4,7 +4,8 @@ import { useI18n } from 'vue-i18n';
 import { NSelect } from 'naive-ui';
 import type { SelectOption } from 'naive-ui';
 import type { EventTag } from '../../types';
-import { EVENT_TAG_OPTIONS, eventTagLabel } from '../../constants/eventTags';
+import { useTagRegistry } from '../../composables/useTagRegistry';
+
 
 const props = withDefaults(
   defineProps<{
@@ -23,12 +24,13 @@ const emit = defineEmits<{
 const selected = ref<EventTag | null>(null);
 
 const { t } = useI18n();
+const { eventTags, tagLabel } = useTagRegistry();
 
 const options = computed<SelectOption[]>(() =>
-  EVENT_TAG_OPTIONS.map(opt => ({
-    value: opt.value,
-    label: `${opt.value} (${eventTagLabel(t, opt.value)})`,
-    disabled: (props.existingTags ?? []).includes(opt.value),
+  eventTags().map(tag => ({
+    value: tag.id,
+    label: `${tagLabel(tag.id)} (${tag.value})`,
+    disabled: (props.existingTags ?? []).includes(tag.id),
   }))
 );
 

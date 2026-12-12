@@ -3,21 +3,13 @@
 //! 提供卡池的摘要信息 (`BannerSummary`) 和 详细信息 (`BannerInfo`), 
 //! 分别用于列表展示和详情页展示.
 //! 
-//! 数据格式 v3 起, 标签在领域层以 `TagId` 表示; 本层以 v2 的
-//! `{ namespace, value }` 形式返回给前端 (见 `interface::wire_v2`).
+//! 数据格式 v3 起, 标签使用 `TagId`; 显示名由前端通过标签注册表解析.
 
 use serde::Serialize;
 
-use crate::{
-    domain::{
-        banner::TaggedBanner,
-        ids::GlobalId,
-        localized_string::LocalizedString,
-        origin::Origin,
-        tag_registry::TagRegistry,
-    },
-    interface::wire_v2::TagView,
-};
+use crate::domain::{
+        banner::TaggedBanner, ids::GlobalId, localized_string::LocalizedString, origin::Origin, tag_registry::{TagId, TagRegistry, sorted_tag_ids},
+    };
 
 /// 卡池的摘要信息, 用于列表或概览展示.
 #[derive(Debug, Serialize)]
@@ -35,7 +27,7 @@ pub struct BannerSummary {
     pub name: LocalizedString,
 
     /// 卡池拥有的标签 (按命名空间排序).
-    pub tags: Vec<TagView>,
+    pub tags: Vec<TagId>,
 }
 
 impl BannerSummary {
@@ -46,7 +38,7 @@ impl BannerSummary {
             origin: banner.origin.clone(),
             forked_from: banner.forked_from,
             name: banner.name.clone(),
-            tags: TagView::list(tag_registry, banner.tags.iter().copied()),
+            tags: sorted_tag_ids(banner, tag_registry),
         }
     }
 }
@@ -61,7 +53,7 @@ pub struct BannerInfo {
     pub name: LocalizedString,
 
     /// 卡池拥有的标签.
-    pub tags: Vec<TagView>,
+    pub tags: Vec<TagId>,
 
     /// 卡池所引用的卡组 `global_id`.
     pub deck_id: GlobalId,

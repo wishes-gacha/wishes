@@ -90,6 +90,7 @@
     "namespacePlaceholder": "命名空间",
     "valuePlaceholder": "值",
     "addTag": "+ 添加",
+    "tagRegisterFailed": "注册标签失败: {error}",
     "searchPlaceholder": "搜索卡片内容...",
     "totalCounter": "总数 {filtered} / {total}",
     "filterTags": "筛选标签",
@@ -196,12 +197,6 @@
     "clearSearch": "清空",
     "selectedCount": "已选 {count} 张",
     "confirmSelection": "确认选择"
-  },
-  "eventTag": {
-    "standard": "常驻",
-    "up": "概率提升",
-    "fes": "节日限定",
-    "appoint": "定轨"
   },
   "localizedInput": {
     "panelTitle": "输入其他语言"

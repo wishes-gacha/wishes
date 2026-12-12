@@ -24,7 +24,7 @@ describe("useWish", () => {
     vi.clearAllMocks();
   });
 
-  it("should handle successful single wish", async () => {
+  it("单抽正常执行", async () => {
     const mockResponse = {
       global_id: cardId(1),
       content: { "zh-CN": "Test-Card" },
@@ -45,7 +45,7 @@ describe("useWish", () => {
     expect(history.value).toContainEqual(mockResponse);
   });
 
-  it("should handle error when wish fails", async () => {
+  it("在抽卡出错时正确处理", async () => {
     (invoke as any).mockRejectedValue(new Error("Test error"));
 
     const { doWish, loading, error } = useWish();
@@ -56,7 +56,7 @@ describe("useWish", () => {
     expect(error.value).toContain("Test error");
   });
 
-  it("should handle successful ten wish via batch command", async () => {
+  it("正确通过并行方式执行十连抽卡", async () => {
     const mockResults = Array.from({ length: 10 }, (_, i) => ({
       global_id: cardId(i),
       content: { "zh-CN": `Test-Card-${i}` },
@@ -74,7 +74,7 @@ describe("useWish", () => {
     expect(history.value[0]).toEqual(mockResults[0]);
   });
 
-  it("should surface a localized error when ten wish fails", async () => {
+  it("在十连失败时显示本地化的错误信息", async () => {
     (invoke as any).mockRejectedValue(new Error("Test error"));
 
     const { doWishTen, loading, error } = useWish();

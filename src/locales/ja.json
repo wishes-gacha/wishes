@@ -90,6 +90,7 @@
     "namespacePlaceholder": "名前空間",
     "valuePlaceholder": "値",
     "addTag": "＋ 追加",
+    "tagRegisterFailed": "タグの登録に失敗しました: {error}",
     "searchPlaceholder": "カード内容を検索…",
     "totalCounter": "合計 {filtered} / {total}",
     "filterTags": "タグで絞り込み",
@@ -196,12 +197,6 @@
     "clearSearch": "クリア",
     "selectedCount": "{count} 枚選択中",
     "confirmSelection": "選択を確定"
-  },
-  "eventTag": {
-    "standard": "常設",
-    "up": "確率アップ",
-    "fes": "フェス限定",
-    "appoint": "定軌"
   },
   "localizedInput": {
     "panelTitle": "他の言語を入力する"

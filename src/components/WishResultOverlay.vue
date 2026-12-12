@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n';
 import { WishResponse } from '../types';
 import { useTagStyles } from '../composables/useTagStyles';
 import { pickLocalized, useLocaleText } from '../composables/useLocaleText';
+import { useTagRegistry } from '../composables/useTagRegistry';
 
 const props = defineProps<{
   result: WishResponse | null,  // 单抽结果 (仅单抽时使用)
@@ -24,6 +25,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const { currentLocale } = useLocaleText();
+const { getTag, namespaceName, tagValue, tagLabel, tagClass } = useTagRegistry();
 
 const timerInterval = 2000;   // 点击提示出现的延迟时间
 
@@ -71,13 +73,21 @@ function closeOverlay() {
 const showContinueHint = ref(false);
 const showCloseHint = ref(false);
 
+/** 取卡片稀有度标签值 */
+function rarityOf(item: WishResponse): string {
+  const rarityId = item.tags.find(tag => {
+    const entity = getTag(tag);
+    return entity !== undefined && namespaceName(entity.namespace) === "rarity";
+  });
+  return rarityId ? tagValue(rarityId) : "unknown";
+}
+
 /** 汇总统计: 按稀有度计数 */
 const summaryStats = computed(() => {
   if (!props.tenResults) return null;
   const stats: Record<string, number> = {};
   props.tenResults.forEach(r => {
-    const rarityTag = r.tags.find(t => t.namespace === "rarity");
-    const rarity = rarityTag ? rarityTag.value : "unknown";
+    const rarity = rarityOf(r);
     stats[rarity] = (stats[rarity] || 0) + 1;
   })
   return stats
@@ -145,12 +155,6 @@ function handleSkip() {
   }
 }
 
-/** 获取稀有度标签值 */
-function getRarity(item: WishResponse): string {
-  const tag = item.tags.find(t => t.namespace === "rarity");
-  return tag ? tag.value : "unknown";
-}
-
 /** 卡片在当前界面语言下的显示内容. */
 function displayContent(item: WishResponse | null | undefined): string {
   return item ? pickLocalized(item.content, currentLocale.value) : '';
@@ -182,15 +186,16 @@ const currentTagClasses = computed(() => {
         <div v-if="result.tags.length" class="tags" @click.stop>
           <span
             v-for="(tag, index) in result.tags"
-            :key="`${tag.namespace}:${tag.value}`" class="tag"
+            :key="tag"
+            class="tag"
             :class="singleTagClasses[index]"
           >
-            {{ tag.value }}
+            {{ tagLabel(tag) }}
           </span>
         </div>
         <div v-if="result.event_tags.length" class="event-tags" @click.stop>
-          <span v-for="et in result.event_tags" :key="et" class="event-tag" :class="`tag-event-${et}`">
-            {{ et }}
+          <span v-for="et in result.event_tags" :key="et" class="event-tag" :class="tagClass(et)">
+            {{ tagLabel(et) }}
           </span>
         </div>
       </template>
@@ -210,16 +215,16 @@ const currentTagClasses = computed(() => {
                 <div v-if="currentCard?.tags.length" class="tags" @click.stop>
                   <span
                     v-for="(tag, index) in currentCard.tags"
-                    :key="`${tag.namespace}:${tag.value}`"
+                    :key="tag"
                     class="tag"
                     :class="currentTagClasses[index]"
                   >
-                    {{ tag.value }}
+                    {{ tagLabel(tag)}}
                   </span>
                 </div>
                 <div v-if="currentCard?.event_tags.length" class="event-tags" @click.stop>
-                  <span v-for="et in currentCard.event_tags" :key="et" class="event-tag" :class="`tag-event-${et}`">
-                    {{ et }}
+                  <span v-for="et in currentCard.event_tags" :key="et" class="event-tag" :class="tagClass(et)">
+                    {{ tagLabel(et) }}
                   </span>
                 </div>
               </div>
@@ -234,7 +239,7 @@ const currentTagClasses = computed(() => {
               </div>
             </div>
             <div class="summary-list" @click.stop>
-              <div v-for="(item, idx) in tenResults" :key="idx" class="summary-item" :class="`tag-rarity-${getRarity(item)}`">
+              <div v-for="(item, idx) in tenResults" :key="idx" class="summary-item" :class="`tag-rarity-${rarityOf(item)}`">
                 {{ displayContent(item) }}
               </div>
             </div>

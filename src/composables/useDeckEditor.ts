@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 import { listCards } from '../api/card';
 import { CreateDeckRequest, DeckSummary } from '../api/decks';
-import { EventTag, LocalizedString, Tag } from '../types';
+import { EventTag, LocalizedString, TagId } from '../types';
 import { DEFAULT_DATA_LOCALE } from './useLocaleText';
 
 export function useDeckEditor() {
@@ -12,7 +12,7 @@ export function useDeckEditor() {
     tags: [],
   });
 
-  const allTags = ref<Tag[]>([]);
+  const allTags = ref<TagId[]>([]);
   const loadingTags = ref(false);
 
   // 加载所有卡片标签（用于标签选择器）
@@ -20,16 +20,11 @@ export function useDeckEditor() {
     loadingTags.value = true;
     try {
       const cards = await listCards();
-      const tagMap = new Map<string, Tag>();
+      const ids = new Set<TagId>();
       cards.forEach(card => {
-        card.tags.forEach(tag => {
-          const key = `${tag.namespace}:${tag.value}`;
-          if (!tagMap.has(key)) {
-            tagMap.set(key, tag);
-          }
-        });
+        card.tags.forEach(tag => ids.add(tag));
       });
-      allTags.value = Array.from(tagMap.values());
+      allTags.value = Array.from(ids);
     } finally {
       loadingTags.value = false;
     }
