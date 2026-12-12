@@ -28,42 +28,21 @@
 
 > [!IMPORTANT]
 >
-> The current `Wishes` is still in testing phase, and some features are incomplete.
+> The current `Wishes` is still at the `v0.2.1` testing version, and some features are incomplete.
 
-`Wishes` is a universal, highly customizable gacha simulator.
-It manages all cards, decks, banners, and wish logic through a unified *tag system*, and leverages a *combinatorial logic engine* to let you freely simulate the gacha experience of **almost any** game.
+`Wishes` aims to become a universal, highly customizable gacha simulation tool.
+It manages all cards, decks, banners, and gacha logic through a unified *tag system*, and uses a *combinatorial logic engine* to let you freely simulate the gacha experience of **almost any** game.
 
-> In fact, it goes beyond games: if you wish, `Wishes` can simulate **almost any** random system.
-
-All data is stored **locally**. Any edit a user makes to **read-only source** data (official / packs) **forks** a local copy — the original is never modified. This is the **data fork model**.
-
-The runtime state of each banner (such as pity counters) is persisted to `SQLite`, keyed by a **state scope**: by default each banner maintains its own state independently, and multiple banners may also share a single state (e.g. pity inheriting across banners).
-
-## v0.2.0 Important Update
-
-> [!WARNING]
+> The first half of this statement has been partially implemented; the second half has not yet been implemented.
 >
-> **This update contains incompatible changes to the data format.** On startup, the loader reads `version.json` at the root of the data directory and validates the version. If the version does not match, it fails immediately, **with no automatic migration**. When upgrading, please reorganize your data directory according to the v2 format.
+> For the feature roadmap for `v0.2.*`, see Issue #27.
 
-- **Data Format v2**
-  - All core objects (cards / decks / logic / banners) now use a unified `GlobalId` (Uuid v7) as their unique identifier, replacing the auto-incrementing integer Ids of the previous version.
-  - User-facing text fields (card content, deck name, banner name, logic name) are now stored as **localized maps** (locale → text), with the frontend falling back by the current UI locale.
-  - Every object carries a **source** marker: `official`, `local`, or `pack:<name>`.
-  - Data is **physically separated by source**: `data/official/` and `data/packs/<name>/` are read-only, while `data/local/` is writable.
+The internal architecture of `Wishes` is designed specifically for *general-purpose gacha* scenarios. Compared with other gacha simulators that specialize in a single game, `Wishes` chooses to *embrace* all games.
+With only some configuration, it can simulate the gacha systems of the vast majority of games, and even extend to broader random scenarios.
 
-- **Data Fork Model**
-  - Editing an object from a read-only source no longer modifies it in place. Instead, a local copy is **forked** (new `GlobalId`, `origin = local`, `forked_from` pointing to the original).
-  - A forked object can choose whether to **shadow** the original: when shadowing, the original is hidden from lists and wish queries, and deck references are redirected to the forked object through the local overlay (SQLite; official files are never modified); unshadowing makes references resolve back to the original. Currently, cards support toggling the shadow manually, with the corresponding deck UI to be added in a later release.
-  - Deleting a forked object restores the original to visibility automatically.
+> This assumes that `Wishes`'s features have been completed. As you can see, this is still an incomplete project.
 
-- **State Scope**
-  - The storage key for a banner's runtime state has been changed from "banner Id" to "scope key":
-    - `banner:<uuid>` (default): each banner maintains its own state.
-    - `group:<name>`: multiple banners in the same group share a single state (e.g. pity inheriting across banners).
-  - **Incompatible with old databases**: if the legacy v1 table structure is detected, it will be recreated at startup, and old pity progress will be lost.
-
-- **Other**
-  - The loader now performs cross-source `GlobalId` uniqueness checks, as well as existence checks on the decks / logic referenced by banners.
+All data is stored **locally**; the logical state of each banner (such as pity counters) is persisted to `SQLite`, and each banner is independent.
 
 ## Feature List
 
@@ -109,12 +88,12 @@ The runtime state of each banner (such as pity counters) is persisted to `SQLite
 - [ ] Full English configuration
 - [ ] Card artwork management
 - [ ] Improved wish animation
-- [ ] Internationalization
+- [x] Internationalization
   - [x] UI localization
-  - [ ] Data localization (data file translation pending)
+  - [x] Data localization
     - [x] Simplified Chinese
-    - [ ] English
-    - [ ] Japanese
+    - [x] English
+    - [x] Japanese
 - [ ] Initialization guide
 
 ### Planned
@@ -190,7 +169,7 @@ Build artifacts are located in src-tauri/target/release/bundle, generating platf
 ## More Documentation
 
 - [**Wishes Core Concepts**](concepts.en.md): `Wishes`' flexibility comes from a set of small and universal abstractions. Understanding these concepts allows you to customize **any** banner.
-- **`data/` Directory Structure** (TBD)
+- [**`data/` Directory Structure**](data-layout.md)
 - [**简体中文 README**](../README.md)
 - [**日本語 README**](README.ja.md)
 
