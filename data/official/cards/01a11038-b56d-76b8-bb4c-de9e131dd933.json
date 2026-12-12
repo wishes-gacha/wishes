@@ -2,7 +2,9 @@
   "global_id": "01a11038-b56d-76b8-bb4c-de9e131dd933",
   "origin": "official",
   "content": {
-    "zh-CN": "魔导绪论"
+    "zh-CN": "魔导绪论",
+    "en": "Magic Guide",
+    "ja": "魔導緒論"
   },
   "tags": [
     "caf9eec5-35d2-5464-938c-ea4a15b10705",

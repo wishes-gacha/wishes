@@ -2,7 +2,9 @@
   "global_id": "01a11038-b55f-7114-92b3-17f2e793a065",
   "origin": "official",
   "content": {
-    "zh-CN": "弹弓"
+    "zh-CN": "弹弓",
+    "en": "Slingshot",
+    "ja": "スリングショット"
   },
   "tags": [
     "caf9eec5-35d2-5464-938c-ea4a15b10705",

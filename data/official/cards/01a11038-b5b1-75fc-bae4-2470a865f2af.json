@@ -2,7 +2,9 @@
   "global_id": "01a11038-b5b1-75fc-bae4-2470a865f2af",
   "origin": "official",
   "content": {
-    "zh-CN": "北斗"
+    "zh-CN": "北斗",
+    "en": "Beidou",
+    "ja": "北斗"
   },
   "tags": [
     "caf9eec5-35d2-5464-938c-ea4a15b10705",

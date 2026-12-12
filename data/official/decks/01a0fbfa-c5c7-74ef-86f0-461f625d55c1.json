@@ -2,7 +2,9 @@
   "global_id": "01a0fbfa-c5c7-74ef-86f0-461f625d55c1",
   "origin": "official",
   "name": {
-    "zh-CN": "原神胡桃 UP 卡组"
+    "zh-CN": "原神胡桃 UP 卡组",
+    "en": "Genshin Impact: Hu Tao Rate-Up Deck",
+    "ja": "原神：胡桃 ピックアップデッキ"
   },
   "members": {
     "conditions": [

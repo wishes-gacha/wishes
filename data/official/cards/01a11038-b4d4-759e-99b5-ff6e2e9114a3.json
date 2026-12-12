@@ -2,7 +2,9 @@
   "global_id": "01a11038-b4d4-759e-99b5-ff6e2e9114a3",
   "origin": "official",
   "content": {
-    "zh-CN": "一场术后对话"
+    "zh-CN": "一场术后对话",
+    "en": "Post-Op Conversation",
+    "ja": "術後会話"
   },
   "tags": [
     "f770207e-6742-5eba-8e87-42e2948abd37",

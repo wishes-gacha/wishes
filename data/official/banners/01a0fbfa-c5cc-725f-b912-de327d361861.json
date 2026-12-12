@@ -2,7 +2,9 @@
   "global_id": "01a0fbfa-c5cc-725f-b912-de327d361861",
   "origin": "official",
   "name": {
-    "zh-CN": "赤团开时"
+    "zh-CN": "赤团开时",
+    "en": "Moment of Bloom",
+    "ja": "彼岸満開"
   },
   "deck_id": "01a0fbfa-c5c7-74ef-86f0-461f625d55c1",
   "logic_id": "01a0fbfa-c5ca-7cb2-992a-71ef114f7390",
