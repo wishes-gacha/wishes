@@ -28,6 +28,10 @@ function removeTag(tag: TagId) {
 function originClass(tag: TagId): string {
   return getTag(tag)?.origin === 'official' ? 'origin-official' : 'origin-local';
 }
+
+function originBadge(tag: TagId): string {
+  return getTag(tag)?.origin === 'official' ? t('tagEditor.badgeBuiltin') : t('tagEditor.badgeUser');
+}
 </script>
 
 <template>
@@ -39,6 +43,7 @@ function originClass(tag: TagId): string {
         class="tag-item"
         :class="originClass(tag)"
       >
+        <span class="origin-badge" :class="originClass(tag)">{{ originBadge(tag) }}</span>
         {{ tagLabelWithNamespace(tag) }}
         <button type="button" class="tag-remove" @click="removeTag(tag)">✕</button>
       </span>
@@ -73,24 +78,46 @@ function originClass(tag: TagId): string {
 .tag-item {
   background: rgba(79, 110, 247, 0.15);
   border: 1px solid transparent;
-  padding: 2px 8px 2px 14px;
+  padding: 2px 8px 2px 10px;
   border-radius: 16px;
   font-size: 1.1rem;
-  color: #b0c0d0;
+  color: #dfe6ff;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 .tag-item.origin-official {
-  border-color: rgba(79, 110, 247, 0.65);
+  background: rgba(79, 110, 247, 0.22);
+  border-color: #4f6ef7;
 }
 .tag-item.origin-local {
-  border-color: #4a5a70;
+  background: rgba(80, 200, 120, 0.16);
+  border-color: #3fbf78;
+  color: #ddf7e6;
+}
+.origin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.origin-badge.origin-official {
+  background: #3f5efb;
+  color: #fff;
+}
+.origin-badge.origin-local {
+  background: #2f9e5f;
+  color: #fff;
 }
 .tag-remove {
   background: none;
   border: none;
-  color: #6a7a90;
+  color: #9db2ff;
   cursor: pointer;
   font-size: 0.9rem;
   padding: 0 2px;

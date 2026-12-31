@@ -6,6 +6,22 @@ import { useTagRegistry } from '../../composables/useTagRegistry';
 import { filterTagsByQuery, removeTagId } from '../../utils/tagSearch';
 import TagCreateDialog from './TagCreateDialog.vue';
 
+type DragSource = 'selected' | 'available';
+type DropTarget = 'selected' | 'available' | null;
+
+interface DragState {
+  id: TagId;
+  source: DragSource;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  active: boolean;
+}
+
+const DRAG_THRESHOLD = 4;
+
 const props = defineProps<{
   show: boolean;
   modelValue: TagId[];
@@ -30,9 +46,15 @@ const {
 
 const query = ref('');
 const searchInput = ref<HTMLInputElement | null>(null);
-const draggingId = ref<TagId | null>(null);
+const selectedZone = ref<HTMLElement | null>(null);
+const availableZone = ref<HTMLElement | null>(null);
+const dragState = ref<DragState | null>(null);
+const dropTarget = ref<DropTarget>(null);
 const showCreateDialog = ref(false);
 const createNamespace = ref<string | undefined>(undefined);
+
+let skipClick = false;
+let skipClickTimer: ReturnType<typeof setTimeout> | null = null;
 
 interface TagGroupView {
   id: string;
@@ -71,8 +93,24 @@ const availableGroups = computed<TagGroupView[]>(() => {
   return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
 });
 
+const canDropOnSelected = computed(() =>
+  dragState.value?.active === true
+  && dragState.value.source === 'available'
+  && dropTarget.value === 'selected'
+);
+
+const canDropOnAvailable = computed(() =>
+  dragState.value?.active === true
+  && dragState.value.source === 'selected'
+  && dropTarget.value === 'available'
+);
+
 function originClass(origin: string): string {
   return origin === 'official' ? 'origin-official' : 'origin-local';
+}
+
+function originBadge(origin: string): string {
+  return origin === 'official' ? t('tagEditor.badgeBuiltin') : t('tagEditor.badgeUser');
 }
 
 function tagOrigin(id: TagId): string {
@@ -86,7 +124,14 @@ function add(id: TagId) {
 }
 
 function remove(id: TagId) {
-  emit('update:modelValue', removeTagId(props.modelValue, id));
+  if (props.modelValue.includes(id)) {
+    emit('update:modelValue', removeTagId(props.modelValue, id));
+  }
+}
+
+function onAvailableClick(id: TagId) {
+  if (skipClick) return;
+  add(id);
 }
 
 function close() {
@@ -103,58 +148,126 @@ function onTagCreated(tag: TagEntity) {
   showCreateDialog.value = false;
 }
 
-const DRAG_MIME = 'application/x-wishes-tag';
-
-function onDragStart(event: DragEvent, id: TagId) {
-  draggingId.value = id;
-  if (!event.dataTransfer) return;
-  event.dataTransfer.setData(DRAG_MIME, id);
-  event.dataTransfer.setData('text/plain', id);
-  event.dataTransfer.effectAllowed = 'copyMove';
+function insideRect(rect: DOMRect, x: number, y: number): boolean {
+  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 }
 
-function onDragEnd() {
-  draggingId.value = null;
+function hitTest(x: number, y: number): DropTarget {
+  if (selectedZone.value && insideRect(selectedZone.value.getBoundingClientRect(), x, y)) {
+    return 'selected';
+  }
+  if (availableZone.value && insideRect(availableZone.value.getBoundingClientRect(), x, y)) {
+    return 'available';
+  }
+  return null;
 }
 
-function draggedId(event: DragEvent): TagId | null {
-  return event.dataTransfer?.getData(DRAG_MIME)
-    || event.dataTransfer?.getData('text/plain')
-    || draggingId.value;
+function suppressNextClick() {
+  skipClick = true;
+  if (skipClickTimer) clearTimeout(skipClickTimer);
+  skipClickTimer = setTimeout(() => {
+    skipClick = false;
+    skipClickTimer = null;
+  }, 0);
 }
 
-function onDragOver(event: DragEvent) {
+function startDrag(event: PointerEvent, id: TagId, source: DragSource) {
+  if (event.button !== 0) return;
+  if ((event.target as HTMLElement | null)?.closest('.pill-remove')) return;
+
+  skipClick = false;
+  dragState.value = {
+    id,
+    source,
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    x: event.clientX,
+    y: event.clientY,
+    active: false,
+  };
+  dropTarget.value = null;
+}
+
+function onPointerMove(event: PointerEvent) {
+  const drag = dragState.value;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+
+  if (!drag.active) {
+    const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+    if (distance < DRAG_THRESHOLD) return;
+    drag.active = true;
+    document.body.style.userSelect = 'none';
+  }
+
   event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+  dropTarget.value = hitTest(event.clientX, event.clientY);
 }
 
-function onDropSelected(event: DragEvent) {
-  event.preventDefault();
-  const id = draggedId(event);
-  if (id) add(id);
-  draggingId.value = null;
+function resetDrag() {
+  if (dragState.value?.active) {
+    document.body.style.userSelect = '';
+  }
+  dragState.value = null;
+  dropTarget.value = null;
 }
 
-function onDropAvailable(event: DragEvent) {
-  event.preventDefault();
-  const id = draggedId(event);
-  if (id && props.modelValue.includes(id)) remove(id);
-  draggingId.value = null;
+function onPointerUp(event: PointerEvent) {
+  const drag = dragState.value;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+
+  if (drag.active) {
+    const target = dropTarget.value;
+    if (target === 'selected' && drag.source === 'available') {
+      add(drag.id);
+    } else if (target === 'available' && drag.source === 'selected') {
+      remove(drag.id);
+    }
+    suppressNextClick();
+  }
+  resetDrag();
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && props.show && !showCreateDialog.value) {
-    close();
+function onPointerCancel(event: PointerEvent) {
+  if (dragState.value?.pointerId === event.pointerId) {
+    resetDrag();
   }
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown));
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !props.show) return;
+  if (dragState.value) {
+    resetDrag();
+    return;
+  }
+  if (!showCreateDialog.value) close();
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown);
+  window.addEventListener('pointermove', onPointerMove, { passive: false });
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerCancel);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('pointermove', onPointerMove);
+  window.removeEventListener('pointerup', onPointerUp);
+  window.removeEventListener('pointercancel', onPointerCancel);
+  if (skipClickTimer) clearTimeout(skipClickTimer);
+  resetDrag();
+});
 
 watch(
   () => props.show,
   async (show) => {
-    if (!show) return;
+    if (!show) {
+      resetDrag();
+      return;
+    }
     query.value = '';
     await ensureLoaded();
     await nextTick();
@@ -165,7 +278,12 @@ watch(
 
 <template>
   <div v-if="show" class="drawer-mask" @click.self="close">
-    <aside class="tag-drawer" role="dialog" aria-modal="true">
+    <aside
+      class="tag-drawer"
+      :class="{ dragging: dragState?.active }"
+      role="dialog"
+      aria-modal="true"
+    >
       <header class="drawer-header">
         <h3>{{ title ?? t('tagEditor.title') }}</h3>
         <div class="header-actions">
@@ -186,10 +304,9 @@ watch(
       </div>
 
       <section
+        ref="selectedZone"
         class="selected-zone"
-        :class="{ 'drop-active': draggingId !== null }"
-        @dragover="onDragOver"
-        @drop="onDropSelected"
+        :class="{ 'drop-active': canDropOnSelected }"
       >
         <h4>{{ t('tagEditor.selected', { count: modelValue.length }) }}</h4>
         <div class="selected-list">
@@ -198,16 +315,18 @@ watch(
             :key="id"
             class="tag-pill selected-pill"
             :class="originClass(tagOrigin(id))"
-            draggable="true"
             :title="tagLabelWithNamespace(id)"
-            @dragstart="onDragStart($event, id)"
-            @dragend="onDragEnd"
+            @pointerdown="startDrag($event, id, 'selected')"
           >
+            <span class="origin-badge" :class="originClass(tagOrigin(id))">
+              {{ originBadge(tagOrigin(id)) }}
+            </span>
             <span class="pill-text">{{ tagLabelWithNamespace(id) }}</span>
             <button
               type="button"
               class="pill-remove"
               :aria-label="t('tagEditor.remove')"
+              @pointerdown.stop
               @click="remove(id)"
             >✕</button>
           </span>
@@ -217,10 +336,18 @@ watch(
         </div>
       </section>
 
-      <section class="available-zone" @dragover="onDragOver" @drop="onDropAvailable">
+      <section
+        ref="availableZone"
+        class="available-zone"
+        :class="{ 'drop-active': canDropOnAvailable }"
+      >
         <div class="available-header">
           <h4>{{ t('tagEditor.available') }}</h4>
           <span class="drag-hint">{{ t('tagEditor.dragHint') }}</span>
+          <span class="origin-legend">
+            <span class="origin-badge origin-official">{{ t('tagEditor.badgeBuiltin') }}</span>
+            <span class="origin-badge origin-local">{{ t('tagEditor.badgeUser') }}</span>
+          </span>
         </div>
 
         <p v-if="availableGroups.length === 0" class="empty-text">
@@ -246,13 +373,14 @@ watch(
               :key="tag.id"
               class="tag-pill available-pill"
               :class="originClass(tag.origin)"
-              draggable="true"
               :title="tagLabelWithNamespace(tag.id)"
-              @dragstart="onDragStart($event, tag.id)"
-              @dragend="onDragEnd"
-              @click="add(tag.id)"
+              @pointerdown="startDrag($event, tag.id, 'available')"
+              @click="onAvailableClick(tag.id)"
             >
-              {{ tagLabel(tag.id) }}
+              <span class="origin-badge" :class="originClass(tag.origin)">
+                {{ originBadge(tag.origin) }}
+              </span>
+              <span class="pill-text">{{ tagLabel(tag.id) }}</span>
             </span>
           </div>
         </div>
@@ -262,6 +390,20 @@ watch(
         <button type="button" class="btn-done" @click="close">{{ t('tagEditor.done') }}</button>
       </footer>
     </aside>
+
+    <Teleport to="body">
+      <div
+        v-if="dragState?.active"
+        class="drag-ghost"
+        :class="originClass(tagOrigin(dragState.id))"
+        :style="{ left: `${dragState.x}px`, top: `${dragState.y}px` }"
+      >
+        <span class="origin-badge" :class="originClass(tagOrigin(dragState.id))">
+          {{ originBadge(tagOrigin(dragState.id)) }}
+        </span>
+        <span>{{ tagLabelWithNamespace(dragState.id) }}</span>
+      </div>
+    </Teleport>
 
     <TagCreateDialog
       :show="showCreateDialog"
@@ -291,6 +433,10 @@ watch(
   display: flex;
   flex-direction: column;
   box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+}
+.tag-drawer.dragging,
+.tag-drawer.dragging .tag-pill {
+  cursor: grabbing;
 }
 
 .drawer-header {
@@ -363,7 +509,7 @@ watch(
 }
 .selected-zone.drop-active {
   border-color: #007bff;
-  background: rgba(79, 110, 247, 0.08);
+  background: rgba(79, 110, 247, 0.12);
 }
 .selected-zone h4,
 .available-zone h4 {
@@ -383,8 +529,10 @@ watch(
   min-height: 0;
   overflow-y: auto;
   padding: 12px 20px 16px;
+  border-radius: 8px;
   scrollbar-width: thin;
   scrollbar-color: #2a3340 transparent;
+  transition: box-shadow 0.2s, background 0.2s;
 }
 .available-zone::-webkit-scrollbar {
   width: 4px;
@@ -393,16 +541,28 @@ watch(
   background: #2a3340;
   border-radius: 4px;
 }
+.available-zone.drop-active {
+  box-shadow: inset 0 0 0 2px #3fbf78;
+  background: rgba(80, 200, 120, 0.06);
+}
 .available-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 4px;
 }
+.available-header h4 {
+  margin: 0;
+}
 .drag-hint {
   font-size: 1rem;
   color: #4a5a70;
+}
+.origin-legend {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
 }
 .ns-group {
   margin-top: 10px;
@@ -448,41 +608,64 @@ watch(
 .tag-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
+  gap: 5px;
+  padding: 3px 10px;
   border-radius: 12px;
   border: 1px solid transparent;
   font-size: 1.15rem;
-  color: #b0c0d0;
+  color: #dfe6ff;
   background: rgba(255, 255, 255, 0.06);
   user-select: none;
-  cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  touch-action: none;
+  cursor: grab;
+  transition: background 0.2s, border-color 0.2s, filter 0.2s;
 }
 .tag-pill.origin-official {
-  border-color: rgba(79, 110, 247, 0.65);
+  background: rgba(79, 110, 247, 0.22);
+  border-color: #4f6ef7;
+  color: #e3e9ff;
 }
 .tag-pill.origin-local {
-  border-color: #4a5a70;
+  background: rgba(80, 200, 120, 0.16);
+  border-color: #3fbf78;
+  color: #ddf7e6;
 }
 .selected-pill {
-  background: rgba(79, 110, 247, 0.15);
   cursor: grab;
 }
 .available-pill:hover {
-  background: rgba(79, 110, 247, 0.25);
-  color: #fff;
+  filter: brightness(1.18);
 }
 .pill-remove {
   background: none;
   border: none;
-  color: #6a7a90;
+  color: #9db2ff;
   cursor: pointer;
   font-size: 0.95rem;
   padding: 0 2px;
 }
 .pill-remove:hover {
   color: #ff6b6b;
+}
+
+.origin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.origin-badge.origin-official {
+  background: #3f5efb;
+  color: #fff;
+}
+.origin-badge.origin-local {
+  background: #2f9e5f;
+  color: #fff;
 }
 
 .empty-text {
@@ -508,5 +691,26 @@ watch(
 }
 .btn-done:hover {
   background: #475a70;
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 600;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: 1px solid #007bff;
+  background: #1a212b;
+  color: #fff;
+  font-size: 1.15rem;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.drag-ghost.origin-local {
+  border-color: #3fbf78;
 }
 </style>

@@ -212,7 +212,9 @@
     "addToNamespace": "在此命名空间新建标签",
     "dragHint": "拖拽标签到已选区，或直接点击添加",
     "remove": "移除",
-    "done": "完成"
+    "done": "完成",
+    "badgeBuiltin": "内置",
+    "badgeUser": "用户"
   },
   "tagCreate": {
     "title": "新建标签",

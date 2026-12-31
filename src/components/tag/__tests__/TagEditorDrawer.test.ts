@@ -48,10 +48,6 @@ vi.mock("../../../composables/useTagRegistry", async () => {
   };
 });
 
-vi.mock("../../../composables/useLocaleText", () => ({
-  originLabel: (_t: unknown, origin: string) => origin,
-}));
-
 vi.mock("vue-i18n", () => ({
   useI18n: () => ({
     t: (key: string, params?: Record<string, unknown>) =>
@@ -62,6 +58,30 @@ vi.mock("vue-i18n", () => ({
 
 import TagEditorDrawer from "../TagEditorDrawer.vue";
 import TagCreateDialog from "../TagCreateDialog.vue";
+
+function pointerEvent(type: string, props: Record<string, unknown>): Event {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.assign(event, props);
+  return event;
+}
+
+function mockRect(
+  element: Element,
+  rect: { left: number; top: number; right: number; bottom: number }
+) {
+  (element as HTMLElement).getBoundingClientRect = () => ({
+    ...rect,
+    width: rect.right - rect.left,
+    height: rect.bottom - rect.top,
+    x: rect.left,
+    y: rect.top,
+    toJSON: () => ({}),
+  }) as DOMRect;
+}
+
+function findPill(wrapper: ReturnType<typeof mount>, text: string) {
+  return wrapper.findAll(".available-pill").find(node => node.text().includes(text));
+}
 
 describe("TagEditorDrawer", () => {
   beforeEach(() => {
@@ -75,7 +95,7 @@ describe("TagEditorDrawer", () => {
     });
     await flushPromises();
 
-    const hydro = wrapper.findAll(".available-pill").find(node => node.text() === "水");
+    const hydro = findPill(wrapper, "水");
     expect(hydro).toBeTruthy();
     await hydro!.trigger("click");
 
@@ -84,6 +104,8 @@ describe("TagEditorDrawer", () => {
     const removeButton = wrapper.find(".selected-pill .pill-remove");
     await removeButton.trigger("click");
     expect(wrapper.emitted("update:modelValue")?.[1]).toEqual([[]]);
+
+    wrapper.unmount();
   });
 
   it("按搜索词过滤可用标签", async () => {
@@ -96,22 +118,83 @@ describe("TagEditorDrawer", () => {
     await wrapper.find(".search-input").setValue("水");
     await nextTick();
 
-    const labels = wrapper.findAll(".available-pill").map(node => node.text());
-    expect(labels).toEqual(["水"]);
+    expect(wrapper.findAll(".available-pill")).toHaveLength(1);
+    expect(wrapper.find(".available-pill").text()).toContain("水");
+
+    wrapper.unmount();
   });
 
-  it("用样式区分内置与用户标签", async () => {
+  it("用徽章与配色区分内置与用户标签", async () => {
     const wrapper = mount(TagEditorDrawer, {
       props: { show: true, modelValue: [] },
       global: { stubs: { TagCreateDialog: true } },
     });
     await flushPromises();
 
-    const pills = wrapper.findAll(".available-pill");
-    const official = pills.find(node => node.text() === "火");
-    const local = pills.find(node => node.text() === "自定义");
+    const official = findPill(wrapper, "火");
+    const local = findPill(wrapper, "自定义");
     expect(official!.classes()).toContain("origin-official");
     expect(local!.classes()).toContain("origin-local");
+    expect(official!.find(".origin-badge").classes()).toContain("origin-official");
+    expect(local!.find(".origin-badge").classes()).toContain("origin-local");
+
+    wrapper.unmount();
+  });
+
+  it("拖拽可用标签到已选区可添加", async () => {
+    const wrapper = mount(TagEditorDrawer, {
+      props: { show: true, modelValue: [] },
+      global: { stubs: { TagCreateDialog: true } },
+    });
+    await flushPromises();
+
+    mockRect(wrapper.find(".selected-zone").element, { left: 0, top: 0, right: 500, bottom: 120 });
+    mockRect(wrapper.find(".available-zone").element, { left: 0, top: 120, right: 500, bottom: 600 });
+
+    const hydro = findPill(wrapper, "水")!;
+    hydro.element.dispatchEvent(pointerEvent("pointerdown", {
+      button: 0, pointerId: 7, clientX: 50, clientY: 300,
+    }));
+    window.dispatchEvent(pointerEvent("pointermove", {
+      pointerId: 7, clientX: 50, clientY: 50,
+    }));
+    await nextTick();
+    expect(document.body.querySelector(".drag-ghost")).not.toBeNull();
+    window.dispatchEvent(pointerEvent("pointerup", {
+      pointerId: 7, clientX: 50, clientY: 50,
+    }));
+    await nextTick();
+
+    expect(wrapper.emitted("update:modelValue")?.[0]).toEqual([["tag-hydro"]]);
+    expect(document.body.querySelector(".drag-ghost")).toBeNull();
+
+    wrapper.unmount();
+  });
+
+  it("拖拽已选标签到可选区可移除", async () => {
+    const wrapper = mount(TagEditorDrawer, {
+      props: { show: true, modelValue: ["tag-pyro"] },
+      global: { stubs: { TagCreateDialog: true } },
+    });
+    await flushPromises();
+
+    mockRect(wrapper.find(".selected-zone").element, { left: 0, top: 0, right: 500, bottom: 120 });
+    mockRect(wrapper.find(".available-zone").element, { left: 0, top: 120, right: 500, bottom: 600 });
+
+    const selected = wrapper.find(".selected-pill");
+    selected.element.dispatchEvent(pointerEvent("pointerdown", {
+      button: 0, pointerId: 9, clientX: 50, clientY: 50,
+    }));
+    window.dispatchEvent(pointerEvent("pointermove", {
+      pointerId: 9, clientX: 50, clientY: 300,
+    }));
+    window.dispatchEvent(pointerEvent("pointerup", {
+      pointerId: 9, clientX: 50, clientY: 300,
+    }));
+
+    expect(wrapper.emitted("update:modelValue")?.[0]).toEqual([[]]);
+
+    wrapper.unmount();
   });
 });
 
@@ -135,6 +218,8 @@ describe("TagCreateDialog", () => {
     await similar[0].trigger("click");
 
     expect(wrapper.emitted("created")?.[0]?.[0]).toMatchObject({ id: "tag-pyro" });
+
+    wrapper.unmount();
   });
 
   it("按当前语言调用创建接口", async () => {
@@ -158,5 +243,7 @@ describe("TagCreateDialog", () => {
 
     expect(mocks.create).toHaveBeenCalledWith("attribute", { "zh-CN": "冰" });
     expect(wrapper.emitted("created")?.[0]?.[0]).toMatchObject({ id: "tag-new" });
+
+    wrapper.unmount();
   });
 });

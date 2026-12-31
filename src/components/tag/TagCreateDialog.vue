@@ -5,7 +5,6 @@ import { NSelect } from 'naive-ui';
 import type { SelectOption } from 'naive-ui';
 import type { TagEntity, TagNamespace } from '../../types';
 import { useTagRegistry } from '../../composables/useTagRegistry';
-import { originLabel } from '../../composables/useLocaleText';
 import { findSimilarTags } from '../../utils/tagSearch';
 
 const props = defineProps<{
@@ -72,6 +71,10 @@ const canSubmit = computed(() =>
 
 function originClass(tag: TagEntity): string {
   return tag.origin === 'official' ? 'origin-official' : 'origin-local';
+}
+
+function originBadge(tag: TagEntity): string {
+  return tag.origin === 'official' ? t('tagEditor.badgeBuiltin') : t('tagEditor.badgeUser');
 }
 
 watch(
@@ -175,7 +178,7 @@ async function createTag() {
               @click="reuse(item.tag)"
             >
               <span class="origin-badge" :class="originClass(item.tag)">
-                {{ originLabel(t, item.tag.origin) }}
+                {{ originBadge(item.tag) }}
               </span>
               <span class="similar-label">{{ tagLabelWithNamespace(item.tag.id) }}</span>
               <span class="reuse-label">{{ t('tagCreate.reuse') }}</span>
@@ -316,17 +319,19 @@ async function createTag() {
 .origin-badge {
   padding: 0 7px;
   border-radius: 10px;
-  font-size: 1rem;
+  font-size: 0.95rem;
   line-height: 1.7;
+  font-weight: 600;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 .origin-official {
-  background: rgba(79, 110, 247, 0.2);
-  color: #9db2ff;
+  background: #3f5efb;
+  color: #fff;
 }
 .origin-local {
-  background: rgba(80, 200, 120, 0.18);
-  color: #7fd8a0;
+  background: #2f9e5f;
+  color: #fff;
 }
 
 .notice {

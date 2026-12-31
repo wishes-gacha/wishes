@@ -212,7 +212,9 @@
     "addToNamespace": "Create a tag in this namespace",
     "dragHint": "Drag tags into the selected area, or click to add",
     "remove": "Remove",
-    "done": "Done"
+    "done": "Done",
+    "badgeBuiltin": "Built-in",
+    "badgeUser": "User"
   },
   "tagCreate": {
     "title": "New Tag",
