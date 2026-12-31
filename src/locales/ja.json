@@ -201,6 +201,33 @@
   "localizedInput": {
     "panelTitle": "他の言語を入力する"
   },
+  "tagEditor": {
+    "title": "タグを編集",
+    "searchPlaceholder": "タグ・名前空間・値を検索...",
+    "selected": "選択済みタグ ({count})",
+    "selectedEmpty": "タグはまだ選択されていません",
+    "available": "利用可能なタグ",
+    "noMatches": "一致するタグがありません",
+    "newTag": "＋ 新しいタグ",
+    "addToNamespace": "この名前空間にタグを作成",
+    "dragHint": "タグを選択エリアへドラッグ、またはクリックして追加",
+    "remove": "削除",
+    "done": "完了"
+  },
+  "tagCreate": {
+    "title": "新しいタグ",
+    "namespace": "名前空間",
+    "namespacePlaceholder": "名前空間を選択",
+    "displayName": "表示名 ({locale})",
+    "displayPlaceholder": "現在の言語の表示名を入力",
+    "similarTitle": "既存のタグを再利用しますか？",
+    "reuse": "再利用",
+    "createAnyway": "それでも新規作成",
+    "notice": "新しく作成したタグは、公式タグや他のユーザーのタグと自動的に統合されません。",
+    "confirm": "作成",
+    "failed": "タグの作成に失敗しました: {error}",
+    "nameRequired": "表示名を入力してください"
+  },
   "origin": {
     "official": "公式",
     "local": "ローカル",

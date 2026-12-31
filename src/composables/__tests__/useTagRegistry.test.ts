@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getTagRegistry, registerTag } from "../../api/tags";
+import { getTagRegistry, registerTag, registerTagWithDisplay } from "../../api/tags";
 import type { TagRegistry } from "../../types";
 
 vi.mock("../../api/tags", () => ({
   getTagRegistry: vi.fn(),
   registerTag: vi.fn(),
+  registerTagWithDisplay: vi.fn(),
 }));
 
 // 单测不处于组件 setup 上下文, mock 掉 i18n 并固定为简体中文
@@ -103,6 +104,32 @@ describe("useTagRegistry", () => {
     expect(tag.id).toBe("tag-ice");
     expect(getTagRegistry).toHaveBeenCalledTimes(2);
     expect(registry.tagValue("tag-ice")).toBe("ice");
+  });
+
+  it("按显示名创建用户标签后重新拉取注册表", async () => {
+    const created = {
+      id: "tag-ice",
+      namespace: "ns-element",
+      value: "tag_1a2b3c4d",
+      display: { "zh-CN": "冰" },
+      origin: "local",
+    };
+    (registerTagWithDisplay as ReturnType<typeof vi.fn>).mockResolvedValue(created);
+    (getTagRegistry as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(baseRegistry)
+      .mockResolvedValueOnce({
+        ...baseRegistry,
+        tags: [...baseRegistry.tags, created],
+      });
+
+    const registry = await loadComposable();
+    await registry.ensureLoaded();
+    const tag = await registry.create("element", { "zh-CN": "冰" });
+
+    expect(registerTagWithDisplay).toHaveBeenCalledWith("element", { "zh-CN": "冰" });
+    expect(tag.id).toBe("tag-ice");
+    expect(getTagRegistry).toHaveBeenCalledTimes(2);
+    expect(registry.tagLabel("tag-ice")).toBe("冰");
   });
 
   it("查询 event 命名空间下的活动标签", async () => {

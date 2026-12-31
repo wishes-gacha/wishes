@@ -22,6 +22,8 @@ declare module 'vue' {
     EventGroupModal: typeof import('./src/components/deck/EventGroupModal.vue')['default']
     LocalizedInput: typeof import('./src/components/common/LocalizedInput.vue')['default']
     LogicManager: typeof import('./src/components/catalog/LogicManager.vue')['default']
+    TagCreateDialog: typeof import('./src/components/tag/TagCreateDialog.vue')['default']
+    TagEditorDrawer: typeof import('./src/components/tag/TagEditorDrawer.vue')['default']
     TagSelector: typeof import('./src/components/common/TagSelector.vue')['default']
     WishResultOverlay: typeof import('./src/components/WishResultOverlay.vue')['default']
   }

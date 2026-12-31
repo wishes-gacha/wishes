@@ -5,13 +5,13 @@
  * CSS 类名都通过本模块解析:
  *
  * - 显示名回退顺序: 当前界面语言 -> `zh-CN` -> 任意可用语言 -> 技术键 `value`;
- * - 用户自建标签没有翻译, 因此直接显示 `value`;
+ * - 用户自建标签只记录创建时语言的显示名, 其他语言回退到默认语言或 `value`;
  * - `tagClass` 生成 `tag-{命名空间}-{value}`, 与既有 CSS 样式约定一致.
  */
 
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { getTagRegistry, registerTag } from "../api/tags";
+import { getTagRegistry, registerTag, registerTagWithDisplay } from "../api/tags";
 import type { LocalizedString, NamespaceId, TagEntity, TagId, TagNamespace, TagRegistry } from "../types";
 
 /** 默认语言, 与后端 `LocalizedString` 的回退语言保持一致. */
@@ -185,6 +185,15 @@ export function useTagRegistry() {
     return tag;
   }
 
+  /**
+   * 按显示名创建用户标签 (Id 与技术键由后端生成), 并刷新注册表.
+   */
+  async function create(namespace: string, display: LocalizedString): Promise<TagEntity> {
+    const tag = await registerTagWithDisplay(namespace, display);
+    await reload();
+    return tag;
+  }
+
   return {
     registry,
     loaded,
@@ -205,5 +214,6 @@ export function useTagRegistry() {
     eventTags,
     lookup,
     register,
+    create,
   };
 }

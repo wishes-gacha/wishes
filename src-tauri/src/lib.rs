@@ -12,7 +12,7 @@ use anyhow::{Context, Result};
 use tauri_plugin_opener::OpenerExt;
 use crate::{
     app::state::AppState, domain::{
-        ids::GlobalId, tag_registry::{TagEntity, TagId},
+        ids::GlobalId, localized_string::LocalizedString, tag_registry::{TagEntity, TagId},
     }, interface::{
         banner_info::{
             BannerInfo,
@@ -45,9 +45,9 @@ fn log_command_err(command: &'static str, e: anyhow::Error) -> String {
     e.to_string()
 }
 
-/// 用户标签有新增时, 持久化到 `data/local/tag_registry.json`.
-fn persist_tags(state: &AppState, before: usize, command: &'static str) -> Result<(), String> {
-    if state.tag_registry.tag_count() == before {
+/// 用户标签有变更时, 持久化到 `data/local/tag_registry.json`.
+fn persist_tags(state: &AppState, before: u64, command: &'static str) -> Result<(), String> {
+    if state.tag_registry.revision() == before {
         return Ok(());
     }
     state.tag_registry.save(&state.paths.local())
@@ -120,10 +120,26 @@ fn get_tag_registry(state: State<AppState>) -> TagRegistryResponse {
 /// `data/local/tag_registry.json`.
 #[tauri::command]
 fn register_tag(namespace: String, value: String, state: State<AppState>) -> Result<TagEntity, String> {
-    let before = state.tag_registry.tag_count();
+    let before = state.tag_registry.revision();
     let tag = state.tag_registry.register_tag(&namespace, &value)
         .map_err(|e| log_command_err("register_tag", e))?;
     persist_tags(&state, before, "register_tag")?;
+    Ok(tag)
+}
+
+/// 按显示名注册一个用户标签 (Id 与技术键由系统生成).
+///
+/// 命名空间必须已存在; 新增的标签会立即写入 `data/local/tag_registry.json`.
+#[tauri::command]
+fn register_tag_with_display(
+    namespace: String,
+    display: LocalizedString,
+    state: State<AppState>,
+) -> Result<TagEntity, String> {
+    let before = state.tag_registry.revision();
+    let tag = state.tag_registry.register_tag_with_display(&namespace, display)
+        .map_err(|e| log_command_err("register_tag_with_display", e))?;
+    persist_tags(&state, before, "register_tag_with_display")?;
     Ok(tag)
 }
 
@@ -309,6 +325,7 @@ pub fn run() {
             get_banner_info,
             get_tag_registry,
             register_tag,
+            register_tag_with_display,
             get_data_dir_path,
             open_data_dir,
             get_log_dir_path,

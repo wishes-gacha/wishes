@@ -34,9 +34,13 @@
 //! - `value` (`pyro` / `5` / `character`) 是与语言无关的稳定键, 用于 CSS 类名、
 //!   搜索与调试, 也是 v5 种子的一部分.
 //! - `display` 是 `zh-CN` / `en` / `ja` 的显示名, 前端按当前界面语言回退解析.
-//! - 用户标签没有翻译, `display` 为空, 前端回退到 `value`.
+//! - 用户标签至少记录创建时所用语言的显示名; 未填写时 `display` 为空, 前端回退到 `value`.
 
-use std::{fs, path::{Path, PathBuf}};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 use anyhow::{bail, Context, Result};
 use dashmap::DashMap;
@@ -399,6 +403,60 @@ fn normalize_name(kind: &str, raw: &str) -> Result<String> {
     Ok(name.to_string())
 }
 
+/// 规范化并校验用户填写的多语言显示名.
+///
+/// 至少一种语言非空; 每个显示名去除首尾空白, 非空, 不超过 `MAX_NAME_LEN` 字节,
+/// 且不含控制字符. 空白的语言条目会被丢弃.
+fn normalize_display(display: LocalizedString) -> Result<LocalizedString> {
+    let mut normalized = LocalizedString::new();
+    for (locale, text) in display.0 {
+        let locale = locale.trim();
+        if locale.is_empty() {
+            bail!("显示名的语言标签不能为空");
+        }
+        if locale.chars().any(char::is_control) {
+            bail!("显示名的语言标签不能包含控制字符: {}", locale);
+        }
+
+        let text = text.trim();
+        if text.is_empty() {
+            continue;
+        }
+        if text.len() > MAX_NAME_LEN {
+            bail!("显示名过长 (最多 {} 字节): {}", MAX_NAME_LEN, text);
+        }
+        if text.chars().any(char::is_control) {
+            bail!("显示名不能包含控制字符: {}", text);
+        }
+        normalized.insert(locale, text);
+    }
+
+    if normalized.is_empty() {
+        bail!("显示名不能为空");
+    }
+    Ok(normalized)
+}
+
+/// 把显示名转换为 ASCII 技术键 (`[a-z0-9]`, 其余字符折叠为 `_`).
+///
+/// 纯非 ASCII 显示名 (如中文或日文) 会得到空字符串, 由调用方回退到短 Id.
+fn slugify(text: &str) -> String {
+    let mut slug = String::new();
+    let mut pending_sep = false;
+    for ch in text.chars() {
+        if ch.is_ascii_alphanumeric() {
+            if pending_sep && !slug.is_empty() {
+                slug.push('_');
+            }
+            pending_sep = false;
+            slug.push(ch.to_ascii_lowercase());
+        } else {
+            pending_sep = true;
+        }
+    }
+    slug
+}
+
 /// 标签实体的完整定义.
 /// 
 /// 这是标签在内存中的唯一表示: 数据文件里只有 `TagId`, 显示名与技术键都来自这里.
@@ -413,7 +471,7 @@ pub struct TagEntity {
     /// 标签值 (稳定技术键, 如 `pyro`).
     pub value: String,
 
-    /// 多语言显示名; 用户标签为空, 由前端回退到 `value`.
+    /// 多语言显示名; 用户标签未填写时为空, 由前端回退到 `value`.
     pub display: LocalizedString,
 
     /// 来源标记.
@@ -445,6 +503,8 @@ pub struct TagRegistry {
     namespace_ids_by_name: DashMap<String, NamespaceId>,
     tags: DashMap<TagId, TagEntity>,
     tag_ids_by_key: DashMap<(NamespaceId, String), TagId>,
+    /// 每次插入命名空间或标签时递增, 用于判断是否需要写回用户注册表.
+    revision: AtomicU64,
 }
 
 
@@ -462,6 +522,7 @@ impl TagRegistry {
             namespace_ids_by_name: DashMap::new(),
             tags: DashMap::new(),
             tag_ids_by_key: DashMap::new(),
+            revision: AtomicU64::new(0),
         };
 
         for def in BUILTIN_NAMESPACES {
@@ -533,6 +594,7 @@ impl TagRegistry {
             .map(|entry| UserNamespaceEntry {
                 id: entry.value().id,
                 name: entry.value().name.clone(),
+                display: entry.value().display.clone(),
             })
             .collect();
         namespaces.sort_by(|a, b| a.name.cmp(&b.name));
@@ -545,6 +607,7 @@ impl TagRegistry {
                 id: entry.value().id,
                 namespace_id: entry.value().namespace,
                 value: entry.value().value.clone(),
+                display: entry.value().display.clone(),
             })
             .collect();
         tags.sort_by(|a, b| {
@@ -701,6 +764,64 @@ impl TagRegistry {
         Ok(tag)
     }
 
+    /// 按显示名注册一个用户标签 (Id 与技术键由系统生成).
+    ///
+    /// 命名空间必须已存在, 不会自动创建新的命名空间.
+    /// 同显示名不会自动合并, 每次调用都会创建一个新的用户标签.
+    pub fn register_tag_with_display(
+        &self,
+        namespace_name: &str,
+        display: LocalizedString,
+    ) -> Result<TagEntity> {
+        let Some(namespace) = self.namespace_by_name(namespace_name) else {
+            bail!("命名空间不存在: {}", namespace_name);
+        };
+        let display = normalize_display(display)?;
+
+        let id = TagId::new_v7();
+        let slug = display
+            .sorted_entries()
+            .into_iter()
+            .map(|(_, text)| slugify(text))
+            .find(|slug| !slug.is_empty())
+            .unwrap_or_default();
+        let fallback = format!("tag_{}", id.short());
+        let value = self.unique_value(namespace.id, &slug, &fallback);
+
+        let tag = TagEntity {
+            id,
+            namespace: namespace.id,
+            value,
+            display,
+            origin: Origin::Local,
+        };
+        self.insert_tag(tag.clone());
+        Ok(tag)
+    }
+
+    /// 为新的用户标签生成在命名空间内唯一的技术键.
+    fn unique_value(&self, namespace: NamespaceId, base: &str, fallback: &str) -> String {
+        let base: String = base.chars().take(MAX_NAME_LEN - 8).collect();
+        let base = if base.is_empty() { fallback.to_string() } else { base };
+        if !self.tag_ids_by_key.contains_key(&(namespace, base.clone())) {
+            return base;
+        }
+
+        let mut suffix = 2u64;
+        loop {
+            let candidate = format!("{}_{}", base, suffix);
+            if !self.tag_ids_by_key.contains_key(&(namespace, candidate.clone())) {
+                return candidate;
+            }
+            suffix += 1;
+        }
+    }
+
+    /// 注册表修订号, 每次插入命名空间或标签后递增.
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Relaxed)
+    }
+
     /// 标签总数.
     pub fn tag_count(&self) -> usize {
         self.tags.len()
@@ -716,6 +837,7 @@ impl TagRegistry {
         self.namespace_ids_by_name
             .insert(namespace.name.clone(), namespace.id);
         self.namespaces.insert(namespace.id, namespace);
+        self.revision.fetch_add(1, Ordering::Relaxed);
     }
 
     /// 插入标签 (内部使用).
@@ -723,6 +845,7 @@ impl TagRegistry {
         self.tag_ids_by_key
             .insert((tag.namespace, tag.value.clone()), tag.id);
         self.tags.insert(tag.id, tag);
+        self.revision.fetch_add(1, Ordering::Relaxed);
     }
 
     /// 导入用户命名空间条目, 冲突时返回错误.
@@ -744,7 +867,7 @@ impl TagRegistry {
         self.insert_namespace(TagNamespace {
             id: entry.id,
             name: entry.name,
-            display: LocalizedString::new(),
+            display: entry.display,
             origin: Origin::Local,
         });
         Ok(())
@@ -779,7 +902,7 @@ impl TagRegistry {
             id: entry.id,
             namespace: entry.namespace_id,
             value: entry.value,
-            display: LocalizedString::new(),
+            display: entry.display,
             origin: Origin::Local,
         });
         Ok(())
@@ -803,6 +926,8 @@ struct RegistryFile {
 struct UserNamespaceEntry {
     id: NamespaceId,
     name: String,
+    #[serde(default, skip_serializing_if = "LocalizedString::is_empty")]
+    display: LocalizedString,
 }
 
 /// 持久化的用户标签条目.
@@ -811,6 +936,8 @@ struct UserTagEntry {
     id: TagId,
     namespace_id: NamespaceId,
     value: String,
+    #[serde(default, skip_serializing_if = "LocalizedString::is_empty")]
+    display: LocalizedString,
 }
 
 

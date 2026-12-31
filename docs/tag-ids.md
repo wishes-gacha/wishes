@@ -92,8 +92,10 @@ ROOT    = v5(UUID_NAMESPACE_DNS, "wishes.gacha")
   且键必须属于 `event` 命名空间。
 - **加载器**：出现注册表中不存在的 `TagId` 视为**硬错误**，并报告所在文件。
 - **前端**：启动时通过 `get_tag_registry` 拉取注册表快照，用于显示名、分组与 CSS 类名；
-  自由输入的新标签通过 `register_tag` 解析或注册。
-- **用户标签**：`data/local/tag_registry.json` 只保存用户新增的命名空间与标签；
-  标签 Id 为 Uuid v7，没有翻译时前端回退显示 `value`。
+  标签编辑器修改卡片、卡组与条件上的标签。
+- **用户标签**：`data/local/tag_registry.json` 只保存用户新增的命名空间与标签（含显示名）；
+  新建标签通过 `register_tag_with_display`：用户只填当前语言的显示名，系统生成 Uuid v7 与
+  ASCII 技术键 `value`；旧的 `register_tag` 保留兼容。标签 Id 为 Uuid v7，未填写当前语言的
+  显示名时前端回退到默认语言或 `value`。
 - **漂移测试**：`tests/tag_registry_tests.rs` 会校验本文两张表、代码常量、
   `data/official` 三者一致，并校验每个常量的 Id 均等于其 v5 种子派生结果。
