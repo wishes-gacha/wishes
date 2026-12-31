@@ -214,14 +214,19 @@
     "remove": "Remove",
     "done": "Done",
     "badgeBuiltin": "Built-in",
-    "badgeUser": "User"
+    "badgeUser": "User",
+    "eventHint": "Event tags on a card are only used for description and filtering; wish event groups are still determined by the deck's event groups."
   },
   "tagCreate": {
     "title": "New Tag",
     "namespace": "Namespace",
     "namespacePlaceholder": "Select a namespace",
-    "displayName": "Display Name ({locale})",
-    "displayPlaceholder": "Enter the display name in the current language",
+    "newNamespaceOption": "New namespace…",
+    "namespaceDisplay": "Namespace Display Name",
+    "namespaceDisplayPlaceholder": "Enter the namespace display name",
+    "namespaceNameRequired": "Please enter a namespace display name",
+    "displayName": "Display Name",
+    "displayPlaceholder": "Enter a display name",
     "similarTitle": "Reuse an existing tag?",
     "reuse": "Reuse",
     "createAnyway": "Create a new tag anyway",

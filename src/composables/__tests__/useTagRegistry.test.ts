@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getTagRegistry, registerTag, registerTagWithDisplay } from "../../api/tags";
+import { getTagRegistry, registerNamespaceWithDisplay, registerTag, registerTagWithDisplay } from "../../api/tags";
 import type { TagRegistry } from "../../types";
 
 vi.mock("../../api/tags", () => ({
   getTagRegistry: vi.fn(),
   registerTag: vi.fn(),
   registerTagWithDisplay: vi.fn(),
+  registerNamespaceWithDisplay: vi.fn(),
 }));
 
 // 单测不处于组件 setup 上下文, mock 掉 i18n 并固定为简体中文
@@ -130,6 +131,31 @@ describe("useTagRegistry", () => {
     expect(tag.id).toBe("tag-ice");
     expect(getTagRegistry).toHaveBeenCalledTimes(2);
     expect(registry.tagLabel("tag-ice")).toBe("冰");
+  });
+
+  it("按显示名创建用户命名空间后重新拉取注册表", async () => {
+    const created = {
+      id: "ns-new",
+      name: "element",
+      display: { "zh-CN": "元素" },
+      origin: "local",
+    };
+    (registerNamespaceWithDisplay as ReturnType<typeof vi.fn>).mockResolvedValue(created);
+    (getTagRegistry as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(baseRegistry)
+      .mockResolvedValueOnce({
+        ...baseRegistry,
+        namespaces: [...baseRegistry.namespaces, created],
+      });
+
+    const registry = await loadComposable();
+    await registry.ensureLoaded();
+    const namespace = await registry.createNamespace({ "zh-CN": "元素" });
+
+    expect(registerNamespaceWithDisplay).toHaveBeenCalledWith({ "zh-CN": "元素" });
+    expect(namespace.name).toBe("element");
+    expect(getTagRegistry).toHaveBeenCalledTimes(2);
+    expect(registry.namespaceLabel("ns-new")).toBe("元素");
   });
 
   it("查询 event 命名空间下的活动标签", async () => {

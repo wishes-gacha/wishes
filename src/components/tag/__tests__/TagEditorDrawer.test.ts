@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  createNamespace: vi.fn(),
 }));
 
 vi.mock("../../../composables/useTagRegistry", async () => {
@@ -44,6 +45,7 @@ vi.mock("../../../composables/useTagRegistry", async () => {
         return tag ? `${namespaceLabel(tag.namespace)} · ${tagLabel(id)}` : id;
       },
       create: mocks.create,
+      createNamespace: mocks.createNamespace,
     }),
   };
 });
@@ -58,6 +60,46 @@ vi.mock("vue-i18n", () => ({
 
 import TagEditorDrawer from "../TagEditorDrawer.vue";
 import TagCreateDialog from "../TagCreateDialog.vue";
+
+const NSelectStub = {
+  name: "NSelect",
+  props: {
+    value: { type: String, default: null },
+    options: { type: Array, default: () => [] },
+    placeholder: { type: String, default: "" },
+  },
+  emits: ["update:value"],
+  template: `
+    <select class="n-select-stub" :value="value ?? ''" @change="$emit('update:value', $event.target.value)">
+      <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+    </select>
+  `,
+};
+
+const LocalizedInputStub = {
+  name: "LocalizedInput",
+  props: {
+    modelValue: { type: Object, default: () => ({}) },
+    placeholder: { type: String, default: "" },
+  },
+  emits: ["update:modelValue"],
+  template: `
+    <div class="localized-stub">
+      <input
+        class="localized-main"
+        :placeholder="placeholder"
+        :value="modelValue['zh-CN'] ?? ''"
+        @input="$emit('update:modelValue', { ...modelValue, 'zh-CN': $event.target.value })"
+      />
+      <input
+        class="localized-extra"
+        :placeholder="placeholder"
+        :value="modelValue.en ?? ''"
+        @input="$emit('update:modelValue', { ...modelValue, en: $event.target.value })"
+      />
+    </div>
+  `,
+};
 
 function pointerEvent(type: string, props: Record<string, unknown>): Event {
   const event = new Event(type, { bubbles: true, cancelable: true });
@@ -81,6 +123,18 @@ function mockRect(
 
 function findPill(wrapper: ReturnType<typeof mount>, text: string) {
   return wrapper.findAll(".available-pill").find(node => node.text().includes(text));
+}
+
+function mountDialog(props: { show: boolean; defaultNamespace?: string }) {
+  return mount(TagCreateDialog, {
+    props,
+    global: {
+      stubs: {
+        Select: NSelectStub,
+        LocalizedInput: LocalizedInputStub,
+      },
+    },
+  });
 }
 
 describe("TagEditorDrawer", () => {
@@ -139,6 +193,27 @@ describe("TagEditorDrawer", () => {
     expect(local!.find(".origin-badge").classes()).toContain("origin-local");
 
     wrapper.unmount();
+  });
+
+  it("卡片编辑时显示活动标签提示", async () => {
+    const wrapper = mount(TagEditorDrawer, {
+      props: { show: true, modelValue: [], showEventHint: true },
+      global: { stubs: { TagCreateDialog: true } },
+    });
+    await flushPromises();
+
+    const hint = wrapper.find(".event-hint");
+    expect(hint.exists()).toBe(true);
+    expect(hint.text()).toBe("tagEditor.eventHint");
+    wrapper.unmount();
+
+    const without = mount(TagEditorDrawer, {
+      props: { show: true, modelValue: [] },
+      global: { stubs: { TagCreateDialog: true } },
+    });
+    await flushPromises();
+    expect(without.find(".event-hint").exists()).toBe(false);
+    without.unmount();
   });
 
   it("拖拽可用标签到已选区可添加", async () => {
@@ -204,13 +279,10 @@ describe("TagCreateDialog", () => {
   });
 
   it("输入相似显示名时提示复用已有标签", async () => {
-    const wrapper = mount(TagCreateDialog, {
-      props: { show: true, defaultNamespace: "attribute" },
-      global: { stubs: { NSelect: { template: "<div />" } } },
-    });
+    const wrapper = mountDialog({ show: true, defaultNamespace: "attribute" });
     await flushPromises();
 
-    await wrapper.find(".display-input").setValue("火");
+    await wrapper.find('input[placeholder="tagCreate.displayPlaceholder"]').setValue("火");
     await nextTick();
 
     const similar = wrapper.findAll(".similar-item");
@@ -222,26 +294,64 @@ describe("TagCreateDialog", () => {
     wrapper.unmount();
   });
 
-  it("按当前语言调用创建接口", async () => {
+  it("按多语言显示名调用创建接口", async () => {
     mocks.create.mockResolvedValue({
       id: "tag-new",
       namespace: "ns-attr",
+      value: "ice",
+      display: { "zh-CN": "冰", en: "Ice" },
+      origin: "local",
+    });
+
+    const wrapper = mountDialog({ show: true, defaultNamespace: "attribute" });
+    await flushPromises();
+
+    const inputs = wrapper.findAll('input[placeholder="tagCreate.displayPlaceholder"]');
+    await inputs[0].setValue("冰");
+    await nextTick();
+    await inputs[1].setValue("Ice");
+    await nextTick();
+    await wrapper.find(".btn-confirm").trigger("click");
+    await flushPromises();
+
+    expect(mocks.create).toHaveBeenCalledWith("attribute", { "zh-CN": "冰", en: "Ice" });
+    expect(wrapper.emitted("created")?.[0]?.[0]).toMatchObject({ id: "tag-new" });
+
+    wrapper.unmount();
+  });
+
+  it("创建新命名空间并创建标签", async () => {
+    mocks.createNamespace.mockResolvedValue({
+      id: "ns-new",
+      name: "element",
+      display: { "zh-CN": "元素" },
+      origin: "local",
+    });
+    mocks.create.mockResolvedValue({
+      id: "tag-new",
+      namespace: "ns-new",
       value: "ice",
       display: { "zh-CN": "冰" },
       origin: "local",
     });
 
-    const wrapper = mount(TagCreateDialog, {
-      props: { show: true, defaultNamespace: "attribute" },
-      global: { stubs: { NSelect: { template: "<div />" } } },
-    });
+    const wrapper = mountDialog({ show: true, defaultNamespace: "attribute" });
     await flushPromises();
 
-    await wrapper.find(".display-input").setValue("冰");
+    await wrapper.find("select.n-select-stub").setValue("__new_namespace__");
+    await nextTick();
+
+    await wrapper
+      .find('input[placeholder="tagCreate.namespaceDisplayPlaceholder"]')
+      .setValue("元素");
+    await nextTick();
+    await wrapper.find('input[placeholder="tagCreate.displayPlaceholder"]').setValue("冰");
+    await nextTick();
     await wrapper.find(".btn-confirm").trigger("click");
     await flushPromises();
 
-    expect(mocks.create).toHaveBeenCalledWith("attribute", { "zh-CN": "冰" });
+    expect(mocks.createNamespace).toHaveBeenCalledWith({ "zh-CN": "元素" });
+    expect(mocks.create).toHaveBeenCalledWith("element", { "zh-CN": "冰" });
     expect(wrapper.emitted("created")?.[0]?.[0]).toMatchObject({ id: "tag-new" });
 
     wrapper.unmount();

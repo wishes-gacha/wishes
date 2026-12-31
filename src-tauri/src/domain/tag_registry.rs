@@ -159,6 +159,11 @@ impl NamespaceId {
     pub fn to_hyphenated(&self) -> String {
         self.0.hyphenated().to_string()
     }
+
+    /// 用于界面展示或技术键的短标识 (前 8 位十六进制).
+    pub fn short(&self) -> String {
+        self.to_hyphenated().chars().take(8).collect()
+    }
 }
 
 impl std::fmt::Display for NamespaceId {
@@ -724,7 +729,7 @@ impl TagRegistry {
     }
 
     /// 注册一个命名空间; 已存在时直接返回已有的.
-    /// 
+    ///
     /// 用户新建的命名空间使用 Uuid v7, 且没有翻译.
     pub fn register_namespace(&self, name: &str) -> Result<TagNamespace> {
         let name = normalize_name("命名空间", name)?;
@@ -740,6 +745,51 @@ impl TagRegistry {
         };
         self.insert_namespace(namespace.clone());
         Ok(namespace)
+    }
+
+    /// 按显示名注册一个用户命名空间 (Id 与技术键由系统生成).
+    ///
+    /// 技术键优先取显示名的 ASCII slug, 纯非 ASCII 显示名回退到 `ns_<短Id>`;
+    /// 与已有命名空间冲突时追加 `_2` 等后缀.
+    pub fn register_namespace_with_display(&self, display: LocalizedString) -> Result<TagNamespace> {
+        let display = normalize_display(display)?;
+
+        let id = NamespaceId::new_v7();
+        let slug = display
+            .sorted_entries()
+            .into_iter()
+            .map(|(_, text)| slugify(text))
+            .find(|slug| !slug.is_empty())
+            .unwrap_or_default();
+        let fallback = format!("ns_{}", id.short());
+        let name = self.unique_namespace_name(&slug, &fallback);
+
+        let namespace = TagNamespace {
+            id,
+            name,
+            display,
+            origin: Origin::Local,
+        };
+        self.insert_namespace(namespace.clone());
+        Ok(namespace)
+    }
+
+    /// 为新的用户命名空间生成在注册表内唯一的技术键.
+    fn unique_namespace_name(&self, base: &str, fallback: &str) -> String {
+        let base: String = base.chars().take(MAX_NAME_LEN - 8).collect();
+        let base = if base.is_empty() { fallback.to_string() } else { base };
+        if !self.namespace_ids_by_name.contains_key(base.as_str()) {
+            return base;
+        }
+
+        let mut suffix = 2u64;
+        loop {
+            let candidate = format!("{}_{}", base, suffix);
+            if !self.namespace_ids_by_name.contains_key(candidate.as_str()) {
+                return candidate;
+            }
+            suffix += 1;
+        }
     }
 
     /// 注册一个标签; 已存在时直接返回已有的.

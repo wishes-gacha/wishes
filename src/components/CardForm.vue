@@ -62,7 +62,7 @@ const nameValid = computed(() =>
     <!-- 标签 -->
     <div class="form-group">
       <label>{{ t('card.tags') }}</label>
-      <TagSelector v-model="localTags" />
+      <TagSelector v-model="localTags" show-event-hint />
     </div>
   </div>
 </template>

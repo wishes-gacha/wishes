@@ -214,14 +214,19 @@
     "remove": "移除",
     "done": "完成",
     "badgeBuiltin": "内置",
-    "badgeUser": "用户"
+    "badgeUser": "用户",
+    "eventHint": "卡片上的活动标签仅用于描述与筛选；抽卡时的活动分组仍由卡组的活动组决定。"
   },
   "tagCreate": {
     "title": "新建标签",
     "namespace": "命名空间",
     "namespacePlaceholder": "选择命名空间",
-    "displayName": "显示名 ({locale})",
-    "displayPlaceholder": "输入当前语言的显示名",
+    "newNamespaceOption": "新建命名空间…",
+    "namespaceDisplay": "命名空间显示名",
+    "namespaceDisplayPlaceholder": "输入命名空间显示名",
+    "namespaceNameRequired": "请输入命名空间显示名",
+    "displayName": "显示名",
+    "displayPlaceholder": "输入显示名",
     "similarTitle": "是否复用已有标签？",
     "reuse": "复用",
     "createAnyway": "仍然创建新标签",

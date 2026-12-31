@@ -11,7 +11,7 @@
 
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { getTagRegistry, registerTag, registerTagWithDisplay } from "../api/tags";
+import { getTagRegistry, registerNamespaceWithDisplay, registerTag, registerTagWithDisplay } from "../api/tags";
 import type { LocalizedString, NamespaceId, TagEntity, TagId, TagNamespace, TagRegistry } from "../types";
 
 /** 默认语言, 与后端 `LocalizedString` 的回退语言保持一致. */
@@ -194,6 +194,15 @@ export function useTagRegistry() {
     return tag;
   }
 
+  /**
+   * 按显示名创建用户命名空间 (Id 与技术键由后端生成), 并刷新注册表.
+   */
+  async function createNamespace(display: LocalizedString): Promise<TagNamespace> {
+    const namespace = await registerNamespaceWithDisplay(display);
+    await reload();
+    return namespace;
+  }
+
   return {
     registry,
     loaded,
@@ -215,5 +224,6 @@ export function useTagRegistry() {
     lookup,
     register,
     create,
+    createNamespace,
   };
 }

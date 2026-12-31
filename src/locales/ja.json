@@ -214,14 +214,19 @@
     "remove": "削除",
     "done": "完了",
     "badgeBuiltin": "内蔵",
-    "badgeUser": "ユーザー"
+    "badgeUser": "ユーザー",
+    "eventHint": "カード上のイベントタグは説明と絞り込み用です。抽選時のイベントグループはデッキのイベントグループで決まります。"
   },
   "tagCreate": {
     "title": "新しいタグ",
     "namespace": "名前空間",
     "namespacePlaceholder": "名前空間を選択",
-    "displayName": "表示名 ({locale})",
-    "displayPlaceholder": "現在の言語の表示名を入力",
+    "newNamespaceOption": "新しい名前空間…",
+    "namespaceDisplay": "名前空間の表示名",
+    "namespaceDisplayPlaceholder": "名前空間の表示名を入力",
+    "namespaceNameRequired": "名前空間の表示名を入力してください",
+    "displayName": "表示名",
+    "displayPlaceholder": "表示名を入力",
     "similarTitle": "既存のタグを再利用しますか？",
     "reuse": "再利用",
     "createAnyway": "それでも新規作成",

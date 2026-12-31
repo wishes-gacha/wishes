@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NSelect } from 'naive-ui';
 import type { SelectOption } from 'naive-ui';
-import type { TagEntity, TagNamespace } from '../../types';
+import type { LocalizedString, TagEntity, TagNamespace } from '../../types';
 import { useTagRegistry } from '../../composables/useTagRegistry';
 import { findSimilarTags } from '../../utils/tagSearch';
+import LocalizedInput from '../common/LocalizedInput.vue';
+
+/** 下拉框中代表“新建命名空间”的哨兵值 (不是合法命名空间技术键). */
+const NEW_NAMESPACE = '__new_namespace__';
 
 const props = defineProps<{
   show: boolean;
@@ -25,36 +29,59 @@ const {
   namespaceLabel,
   tagLabelWithNamespace,
   create,
+  createNamespace,
 } = useTagRegistry();
 
 const namespaceName = ref<string | null>(null);
-const displayName = ref('');
+const displayName = ref<LocalizedString>({});
+const namespaceDisplay = ref<LocalizedString>({});
 const error = ref('');
 const submitting = ref(false);
-const inputRef = ref<HTMLInputElement | null>(null);
 
 const currentLocale = computed(() => String(locale.value));
+const creatingNamespace = computed(() => namespaceName.value === NEW_NAMESPACE);
+
+function cleanedLocalized(value: LocalizedString): LocalizedString {
+  const result: LocalizedString = {};
+  for (const [lang, text] of Object.entries(value)) {
+    const trimmed = text.trim();
+    if (trimmed) result[lang] = trimmed;
+  }
+  return result;
+}
+
+const cleanedDisplay = computed(() => cleanedLocalized(displayName.value));
+const cleanedNamespaceDisplay = computed(() => cleanedLocalized(namespaceDisplay.value));
+
+function primaryDisplayText(value: LocalizedString): string {
+  return value[currentLocale.value]?.trim()
+    || Object.values(value).map(text => text.trim()).find(Boolean)
+    || '';
+}
 
 function namespaceOptionLabel(namespace: TagNamespace): string {
   const label = namespaceLabel(namespace.id);
   return label === namespace.name ? namespace.name : `${label} (${namespace.name})`;
 }
 
-const namespaceOptions = computed<SelectOption[]>(() =>
-  [...registry.value.namespaces]
+const namespaceOptions = computed<SelectOption[]>(() => [
+  ...[...registry.value.namespaces]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(namespace => ({
       value: namespace.name,
       label: namespaceOptionLabel(namespace),
-    }))
-);
+    })),
+  { value: NEW_NAMESPACE, label: t('tagCreate.newNamespaceOption') },
+]);
 
 const selectedNamespace = computed(() =>
-  registry.value.namespaces.find(namespace => namespace.name === namespaceName.value)
+  creatingNamespace.value
+    ? undefined
+    : registry.value.namespaces.find(namespace => namespace.name === namespaceName.value)
 );
 
 const similarTags = computed(() => {
-  const query = displayName.value.trim();
+  const query = primaryDisplayText(displayName.value);
   if (!query || !selectedNamespace.value) return [];
 
   return findSimilarTags(registry.value.tags, query, {
@@ -64,8 +91,9 @@ const similarTags = computed(() => {
 });
 
 const canSubmit = computed(() =>
-  displayName.value.trim().length > 0
+  Object.keys(cleanedDisplay.value).length > 0
   && namespaceName.value !== null
+  && (!creatingNamespace.value || Object.keys(cleanedNamespaceDisplay.value).length > 0)
   && !submitting.value
 );
 
@@ -83,7 +111,8 @@ watch(
     if (!show) return;
 
     await ensureLoaded();
-    displayName.value = '';
+    displayName.value = {};
+    namespaceDisplay.value = {};
     error.value = '';
     submitting.value = false;
 
@@ -91,11 +120,8 @@ watch(
     if (props.defaultNamespace && names.includes(props.defaultNamespace)) {
       namespaceName.value = props.defaultNamespace;
     } else {
-      namespaceName.value = names[0] ?? null;
+      namespaceName.value = names[0] ?? NEW_NAMESPACE;
     }
-
-    await nextTick();
-    inputRef.value?.focus();
   },
   { immediate: true }
 );
@@ -119,17 +145,25 @@ function reuse(tag: TagEntity) {
 }
 
 async function createTag() {
-  const text = displayName.value.trim();
-  const namespace = namespaceName.value;
-  if (!text || !namespace) {
+  const display = cleanedDisplay.value;
+  if (!namespaceName.value || Object.keys(display).length === 0) {
     error.value = t('tagCreate.nameRequired');
+    return;
+  }
+  if (creatingNamespace.value && Object.keys(cleanedNamespaceDisplay.value).length === 0) {
+    error.value = t('tagCreate.namespaceNameRequired');
     return;
   }
 
   submitting.value = true;
   error.value = '';
   try {
-    const tag = await create(namespace, { [currentLocale.value]: text });
+    let namespace = namespaceName.value;
+    if (creatingNamespace.value) {
+      const createdNamespace = await createNamespace(cleanedNamespaceDisplay.value);
+      namespace = createdNamespace.name;
+    }
+    const tag = await create(namespace, display);
     emit('created', tag);
     close();
   } catch (e) {
@@ -156,15 +190,18 @@ async function createTag() {
           :placeholder="t('tagCreate.namespacePlaceholder')"
         />
 
-        <label class="field-label">
-          {{ t('tagCreate.displayName', { locale: currentLocale }) }}
-        </label>
-        <input
-          ref="inputRef"
+        <template v-if="creatingNamespace">
+          <label class="field-label">{{ t('tagCreate.namespaceDisplay') }}</label>
+          <LocalizedInput
+            v-model="namespaceDisplay"
+            :placeholder="t('tagCreate.namespaceDisplayPlaceholder')"
+          />
+        </template>
+
+        <label class="field-label">{{ t('tagCreate.displayName') }}</label>
+        <LocalizedInput
           v-model="displayName"
-          class="display-input"
           :placeholder="t('tagCreate.displayPlaceholder')"
-          @keydown.enter="canSubmit && createTag()"
         />
 
         <div v-if="similarTags.length > 0" class="similar-section">
@@ -253,19 +290,6 @@ async function createTag() {
   color: #b0c0d0;
   margin-top: 6px;
 }
-.display-input {
-  background: #0b0e14;
-  border: 1px solid #2a3340;
-  border-radius: 8px;
-  padding: 6px 10px;
-  color: #e4e8ef;
-  font-size: 1.3rem;
-  font-family: inherit;
-}
-.display-input:focus {
-  outline: none;
-  border-color: #007bff;
-}
 
 .similar-section {
   margin-top: 8px;
@@ -317,21 +341,26 @@ async function createTag() {
 }
 
 .origin-badge {
+  display: inline-flex;
+  align-items: center;
   padding: 0 7px;
   border-radius: 10px;
+  border: 1px solid transparent;
   font-size: 0.95rem;
-  line-height: 1.7;
+  line-height: 1.65;
   font-weight: 600;
   flex-shrink: 0;
   white-space: nowrap;
 }
 .origin-official {
-  background: #3f5efb;
-  color: #fff;
+  background: rgba(79, 110, 247, 0.12);
+  color: #9db2ff;
+  border-color: #4f6ef7;
 }
 .origin-local {
-  background: #2f9e5f;
-  color: #fff;
+  background: rgba(80, 200, 120, 0.12);
+  color: #7fd8a0;
+  border-color: #3fbf78;
 }
 
 .notice {

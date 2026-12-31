@@ -12,7 +12,8 @@ use anyhow::{Context, Result};
 use tauri_plugin_opener::OpenerExt;
 use crate::{
     app::state::AppState, domain::{
-        ids::GlobalId, localized_string::LocalizedString, tag_registry::{TagEntity, TagId},
+        ids::GlobalId, localized_string::LocalizedString,
+        tag_registry::{TagEntity, TagId, TagNamespace},
     }, interface::{
         banner_info::{
             BannerInfo,
@@ -141,6 +142,19 @@ fn register_tag_with_display(
         .map_err(|e| log_command_err("register_tag_with_display", e))?;
     persist_tags(&state, before, "register_tag_with_display")?;
     Ok(tag)
+}
+
+/// 按显示名注册一个用户命名空间 (Id 与技术键由系统生成).
+#[tauri::command]
+fn register_namespace_with_display(
+    display: LocalizedString,
+    state: State<AppState>,
+) -> Result<TagNamespace, String> {
+    let before = state.tag_registry.revision();
+    let namespace = state.tag_registry.register_namespace_with_display(display)
+        .map_err(|e| log_command_err("register_namespace_with_display", e))?;
+    persist_tags(&state, before, "register_namespace_with_display")?;
+    Ok(namespace)
 }
 
 /// 获取当前使用的数据目录路径.
@@ -326,6 +340,7 @@ pub fn run() {
             get_tag_registry,
             register_tag,
             register_tag_with_display,
+            register_namespace_with_display,
             get_data_dir_path,
             open_data_dir,
             get_log_dir_path,

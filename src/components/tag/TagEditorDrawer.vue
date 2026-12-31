@@ -26,6 +26,8 @@ const props = defineProps<{
   show: boolean;
   modelValue: TagId[];
   title?: string;
+  /** 是否显示“卡片上的活动标签不影响抽卡分组”的提示. */
+  showEventHint?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -302,6 +304,8 @@ watch(
           :placeholder="t('tagEditor.searchPlaceholder')"
         />
       </div>
+
+      <p v-if="showEventHint" class="event-hint">{{ t('tagEditor.eventHint') }}</p>
 
       <section
         ref="selectedZone"
@@ -621,14 +625,14 @@ watch(
   transition: background 0.2s, border-color 0.2s, filter 0.2s;
 }
 .tag-pill.origin-official {
-  background: rgba(79, 110, 247, 0.22);
-  border-color: #4f6ef7;
-  color: #e3e9ff;
+  background: rgba(79, 110, 247, 0.14);
+  border-color: rgba(79, 110, 247, 0.75);
+  color: #dfe6ff;
 }
 .tag-pill.origin-local {
-  background: rgba(80, 200, 120, 0.16);
-  border-color: #3fbf78;
-  color: #ddf7e6;
+  background: rgba(80, 200, 120, 0.11);
+  border-color: rgba(63, 191, 120, 0.7);
+  color: #d8f5e2;
 }
 .selected-pill {
   cursor: grab;
@@ -653,19 +657,33 @@ watch(
   align-items: center;
   padding: 0 6px;
   border-radius: 9px;
+  border: 1px solid transparent;
   font-size: 0.95rem;
-  line-height: 1.65;
+  line-height: 1.55;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
 }
 .origin-badge.origin-official {
-  background: #3f5efb;
-  color: #fff;
+  background: rgba(79, 110, 247, 0.12);
+  color: #9db2ff;
+  border-color: #4f6ef7;
 }
 .origin-badge.origin-local {
-  background: #2f9e5f;
-  color: #fff;
+  background: rgba(80, 200, 120, 0.12);
+  color: #7fd8a0;
+  border-color: #3fbf78;
+}
+
+.event-hint {
+  margin: 10px 20px 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(247, 183, 49, 0.08);
+  border: 1px solid rgba(247, 183, 49, 0.35);
+  color: #e8c36a;
+  font-size: 1.05rem;
+  line-height: 1.5;
 }
 
 .empty-text {

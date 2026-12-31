@@ -146,3 +146,54 @@ fn legacy_register_tag_behavior_is_unchanged() {
         Origin::Local
     );
 }
+
+#[test]
+fn creates_user_namespace_with_display_and_persists_it() {
+    let dir = temp_local_dir("namespace");
+    let registry = TagRegistry::with_builtins();
+
+    let display = LocalizedString::from_pairs([("zh-CN", "元素"), ("en", "Element")]);
+    let namespace = registry
+        .register_namespace_with_display(display.clone())
+        .unwrap();
+
+    assert_eq!(namespace.origin, Origin::Local);
+    assert_eq!(namespace.display, display);
+    assert_eq!(namespace.id.as_uuid().get_version_num(), 7);
+    assert_eq!(namespace.name, "element");
+    assert_eq!(
+        registry.namespace_by_name("element").unwrap().id,
+        namespace.id
+    );
+
+    let second = registry
+        .register_namespace_with_display(LocalizedString::single("en", "Element"))
+        .unwrap();
+    assert_eq!(second.name, "element_2");
+    assert_ne!(second.id, namespace.id);
+
+    let chinese = registry
+        .register_namespace_with_display(LocalizedString::single("zh-CN", "属性"))
+        .unwrap();
+    assert!(chinese.name.starts_with("ns_"), "实际为 {}", chinese.name);
+
+    registry.save(&dir).unwrap();
+    let reloaded = TagRegistry::load(&dir).unwrap();
+    let restored = reloaded
+        .get_namespace(namespace.id)
+        .expect("重新加载后应存在该命名空间");
+    assert_eq!(restored.display, display);
+    assert_eq!(restored.name, "element");
+    assert_eq!(restored.origin, Origin::Local);
+
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn rejects_empty_namespace_display() {
+    let registry = TagRegistry::with_builtins();
+    let err = registry
+        .register_namespace_with_display(LocalizedString::new())
+        .unwrap_err();
+    assert!(err.to_string().contains("显示名不能为空"));
+}

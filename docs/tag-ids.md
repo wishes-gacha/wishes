@@ -94,8 +94,8 @@ ROOT    = v5(UUID_NAMESPACE_DNS, "wishes.gacha")
 - **前端**：启动时通过 `get_tag_registry` 拉取注册表快照，用于显示名、分组与 CSS 类名；
   标签编辑器修改卡片、卡组与条件上的标签。
 - **用户标签**：`data/local/tag_registry.json` 只保存用户新增的命名空间与标签（含显示名）；
-  新建标签通过 `register_tag_with_display`：用户只填当前语言的显示名，系统生成 Uuid v7 与
-  ASCII 技术键 `value`；旧的 `register_tag` 保留兼容。标签 Id 为 Uuid v7，未填写当前语言的
-  显示名时前端回退到默认语言或 `value`。
+  新建标签通过 `register_tag_with_display`、新建命名空间通过 `register_namespace_with_display`：
+  显示名可填写多语言（与卡片名称编辑一致），系统生成 Uuid v7 与 ASCII 技术键（`value` / 命名空间 `name`）；
+  旧的 `register_tag` 保留兼容。标签 Id 为 Uuid v7，未填写当前语言显示名时前端回退到默认语言或 `value`。
 - **漂移测试**：`tests/tag_registry_tests.rs` 会校验本文两张表、代码常量、
   `data/official` 三者一致，并校验每个常量的 Id 均等于其 v5 种子派生结果。

@@ -7,6 +7,8 @@ import TagEditorDrawer from '../tag/TagEditorDrawer.vue';
 
 const props = defineProps<{
   modelValue: TagId[];
+  /** 编辑卡片时向抽屉显示活动标签说明. */
+  showEventHint?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -57,6 +59,7 @@ function originBadge(tag: TagId): string {
     <TagEditorDrawer
       v-model:show="showDrawer"
       :model-value="modelValue"
+      :show-event-hint="showEventHint"
       @update:model-value="onUpdate"
     />
   </div>
@@ -87,32 +90,36 @@ function originBadge(tag: TagId): string {
   gap: 5px;
 }
 .tag-item.origin-official {
-  background: rgba(79, 110, 247, 0.22);
-  border-color: #4f6ef7;
+  background: rgba(79, 110, 247, 0.14);
+  border-color: rgba(79, 110, 247, 0.75);
+  color: #dfe6ff;
 }
 .tag-item.origin-local {
-  background: rgba(80, 200, 120, 0.16);
-  border-color: #3fbf78;
-  color: #ddf7e6;
+  background: rgba(80, 200, 120, 0.11);
+  border-color: rgba(63, 191, 120, 0.7);
+  color: #d8f5e2;
 }
 .origin-badge {
   display: inline-flex;
   align-items: center;
   padding: 0 6px;
   border-radius: 9px;
+  border: 1px solid transparent;
   font-size: 0.9rem;
-  line-height: 1.65;
+  line-height: 1.55;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
 }
 .origin-badge.origin-official {
-  background: #3f5efb;
-  color: #fff;
+  background: rgba(79, 110, 247, 0.12);
+  color: #9db2ff;
+  border-color: #4f6ef7;
 }
 .origin-badge.origin-local {
-  background: #2f9e5f;
-  color: #fff;
+  background: rgba(80, 200, 120, 0.12);
+  color: #7fd8a0;
+  border-color: #3fbf78;
 }
 .tag-remove {
   background: none;
