@@ -178,7 +178,7 @@ describe("TagEditorDrawer", () => {
     wrapper.unmount();
   });
 
-  it("用徽章与配色区分内置与用户标签", async () => {
+  it("在可选区域中用配色区分内置与用户标签", async () => {
     const wrapper = mount(TagEditorDrawer, {
       props: { show: true, modelValue: [] },
       global: { stubs: { TagCreateDialog: true } },
@@ -189,8 +189,6 @@ describe("TagEditorDrawer", () => {
     const local = findPill(wrapper, "自定义");
     expect(official!.classes()).toContain("origin-official");
     expect(local!.classes()).toContain("origin-local");
-    expect(official!.find(".origin-badge").classes()).toContain("origin-official");
-    expect(local!.find(".origin-badge").classes()).toContain("origin-local");
 
     wrapper.unmount();
   });
