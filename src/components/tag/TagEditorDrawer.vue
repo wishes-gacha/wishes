@@ -306,13 +306,14 @@ watch(
       </div>
 
       <p v-if="showEventHint" class="event-hint">{{ t('tagEditor.eventHint') }}</p>
-
+      
+      <h4 class="selected-header">{{ t('tagEditor.selected', { count: modelValue.length }) }}</h4>
+      
       <section
         ref="selectedZone"
         class="selected-zone"
         :class="{ 'drop-active': canDropOnSelected }"
       >
-        <h4>{{ t('tagEditor.selected', { count: modelValue.length }) }}</h4>
         <div class="selected-list">
           <span
             v-for="id in modelValue"
@@ -340,30 +341,27 @@ watch(
         </div>
       </section>
 
+      <div class="available-header">
+        <h4>{{ t('tagEditor.available') }}</h4>
+        <span class="drag-hint">{{ t('tagEditor.dragHint') }}</span>
+        <span class="origin-legend">
+          <span class="origin-badge origin-official">{{ t('tagEditor.badgeBuiltin') }}</span>
+          <span class="origin-badge origin-local">{{ t('tagEditor.badgeUser') }}</span>
+        </span>
+      </div>
+
       <section
         ref="availableZone"
         class="available-zone"
         :class="{ 'drop-active': canDropOnAvailable }"
       >
-        <div class="available-header">
-          <h4>{{ t('tagEditor.available') }}</h4>
-          <span class="drag-hint">{{ t('tagEditor.dragHint') }}</span>
-          <span class="origin-legend">
-            <span class="origin-badge origin-official">{{ t('tagEditor.badgeBuiltin') }}</span>
-            <span class="origin-badge origin-local">{{ t('tagEditor.badgeUser') }}</span>
-          </span>
-        </div>
-
         <p v-if="availableGroups.length === 0" class="empty-text">
           {{ t('tagEditor.noMatches') }}
         </p>
 
-        <div v-for="group in availableGroups" :key="group.id" class="ns-group">
+        <div v-for="group in availableGroups" :key="group.id">
           <div class="ns-header">
-            <span class="ns-label">
-              {{ group.label }}
-              <span v-if="group.label !== group.name" class="ns-name">{{ group.name }}</span>
-            </span>
+            <span class="ns-label">{{ group.label }}</span>
             <button
               type="button"
               class="ns-add"
@@ -381,9 +379,7 @@ watch(
               @pointerdown="startDrag($event, tag.id, 'available')"
               @click="onAvailableClick(tag.id)"
             >
-              <span class="origin-badge" :class="originClass(tag.origin)">
-                {{ originBadge(tag.origin) }}
-              </span>
+              <!-- 列表中不展示标签来源徽章, 只用颜色区分 -->
               <span class="pill-text">{{ tagLabel(tag.id) }}</span>
             </span>
           </div>
@@ -402,6 +398,7 @@ watch(
         :class="originClass(tagOrigin(dragState.id))"
         :style="{ left: `${dragState.x}px`, top: `${dragState.y}px` }"
       >
+        <!-- 拖动时需要明显区分内置/用户标签, 故这个标签来源徽章保留 -->
         <span class="origin-badge" :class="originClass(tagOrigin(dragState.id))">
           {{ originBadge(tagOrigin(dragState.id)) }}
         </span>
@@ -502,8 +499,11 @@ watch(
   border-color: #007bff;
 }
 
+.selected-header {
+  padding: 12px 20px 0;
+}
 .selected-zone {
-  margin: 12px 20px 0;
+  margin: 8px 20px 0;
   padding: 10px;
   border-radius: 8px;
   background: #0b0e14;
@@ -528,11 +528,18 @@ watch(
   min-height: 26px;
 }
 
+.available-header {
+  display: flex;
+  padding: 12px 20px 6px;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .available-zone {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 20px 16px;
+  padding: 6px 20px 16px;
   border-radius: 8px;
   scrollbar-width: thin;
   scrollbar-color: #2a3340 transparent;
@@ -549,13 +556,6 @@ watch(
   box-shadow: inset 0 0 0 2px #3fbf78;
   background: rgba(80, 200, 120, 0.06);
 }
-.available-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 4px;
-}
 .available-header h4 {
   margin: 0;
 }
@@ -568,9 +568,6 @@ watch(
   gap: 4px;
   margin-left: auto;
 }
-.ns-group {
-  margin-top: 10px;
-}
 .ns-header {
   display: flex;
   align-items: center;
@@ -582,12 +579,6 @@ watch(
   font-size: 1.2rem;
   font-weight: bold;
   color: #6a7a90;
-}
-.ns-name {
-  font-size: 1rem;
-  font-weight: normal;
-  color: #4a5a70;
-  margin-left: 4px;
 }
 .ns-add {
   background: none;

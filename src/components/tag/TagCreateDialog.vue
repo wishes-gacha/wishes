@@ -61,7 +61,7 @@ function primaryDisplayText(value: LocalizedString): string {
 
 function namespaceOptionLabel(namespace: TagNamespace): string {
   const label = namespaceLabel(namespace.id);
-  return label === namespace.name ? namespace.name : `${label} (${namespace.name})`;
+  return label === namespace.name ? namespace.name : `${label}`;
 }
 
 const namespaceOptions = computed<SelectOption[]>(() => [
