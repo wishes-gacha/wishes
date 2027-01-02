@@ -228,6 +228,7 @@
     "displayName": "表示名",
     "displayPlaceholder": "表示名を入力",
     "similarTitle": "既存のタグを再利用しますか？",
+    "similarNamespaceTitle": "既存の名前空間を再利用しますか？",
     "reuse": "再利用",
     "createAnyway": "それでも新規作成",
     "notice": "新しく作成したタグは、公式タグや他のユーザーのタグと自動的に統合されません。",

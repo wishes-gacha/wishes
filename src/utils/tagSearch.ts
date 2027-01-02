@@ -6,7 +6,7 @@
  * 完全匹配 -> 前缀 -> 子串 -> 编辑距离不超过 2.
  */
 
-import type { TagEntity, TagId } from "../types";
+import type { TagEntity, TagId, TagNamespace } from "../types";
 
 /** 搜索用的文本归一化 (去首尾空白并转小写). */
 export function normalizeSearchText(text: string): string {
@@ -77,6 +77,36 @@ export interface FindSimilarOptions {
   limit?: number;
 }
 
+/** 对一组候选文本计算与查询的相似度得分; 不相似返回 null. */
+function scoreCandidate(query: string, texts: string[]): number | null {
+  // 短词 (尤其是单字中文) 不做模糊匹配, 避免把“火”和“水”判为相似.
+  const maxDistance = Math.min(2, Math.floor(query.length / 2));
+  let best: number | null = null;
+
+  for (const text of texts) {
+    const candidate = normalizeSearchText(text);
+    if (!candidate) continue;
+
+    let score: number | null = null;
+    if (candidate === query) {
+      score = 0;
+    } else if (candidate.startsWith(query)) {
+      score = 1;
+    } else if (candidate.includes(query)) {
+      score = 2;
+    } else if (maxDistance > 0) {
+      const distance = editDistance(query, candidate);
+      if (distance <= maxDistance) score = 3 + distance;
+    }
+
+    if (score !== null && (best === null || score < best)) {
+      best = score;
+    }
+  }
+
+  return best;
+}
+
 /** 查找与查询文本相似的已有标签, 用于创建标签时的重复提醒与复用建议. */
 export function findSimilarTags(
   tags: TagEntity[],
@@ -87,40 +117,47 @@ export function findSimilarTags(
   if (!normalized) return [];
 
   const limit = options.limit ?? 5;
-  // 短词 (尤其是单字中文) 不做模糊匹配, 避免把“火”和“水”判为相似.
-  const maxDistance = Math.min(2, Math.floor(normalized.length / 2));
   const results: SimilarTag[] = [];
 
   for (const tag of tags) {
     if (options.namespaceId && tag.namespace !== options.namespaceId) continue;
 
-    let best: number | null = null;
-    for (const text of searchableTagTexts(tag)) {
-      const candidate = normalizeSearchText(text);
-      if (!candidate) continue;
-
-      let score: number | null = null;
-      if (candidate === normalized) {
-        score = 0;
-      } else if (candidate.startsWith(normalized)) {
-        score = 1;
-      } else if (candidate.includes(normalized)) {
-        score = 2;
-      } else if (maxDistance > 0) {
-        const distance = editDistance(normalized, candidate);
-        if (distance <= maxDistance) score = 3 + distance;
-      }
-
-      if (score !== null && (best === null || score < best)) {
-        best = score;
-      }
-    }
-
-    if (best !== null) results.push({ tag, score: best });
+    const score = scoreCandidate(normalized, searchableTagTexts(tag));
+    if (score !== null) results.push({ tag, score });
   }
 
   results.sort(
     (a, b) => a.score - b.score || a.tag.value.localeCompare(b.tag.value)
+  );
+  return results.slice(0, limit);
+}
+
+/** 相似命名空间候选与得分; 分值越小越相似. */
+export interface SimilarNamespace {
+  namespace: TagNamespace;
+  score: number;
+}
+
+/** 查找与查询文本相似的已有命名空间, 用于创建命名空间时的复用建议. */
+export function findSimilarNamespaces(
+  namespaces: TagNamespace[],
+  query: string,
+  limit = 5
+): SimilarNamespace[] {
+  const normalized = normalizeSearchText(query);
+  if (!normalized) return [];
+
+  const results: SimilarNamespace[] = [];
+  for (const namespace of namespaces) {
+    const score = scoreCandidate(normalized, [
+      namespace.name,
+      ...Object.values(namespace.display),
+    ]);
+    if (score !== null) results.push({ namespace, score });
+  }
+
+  results.sort(
+    (a, b) => a.score - b.score || a.namespace.name.localeCompare(b.namespace.name)
   );
   return results.slice(0, limit);
 }

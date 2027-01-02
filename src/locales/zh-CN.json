@@ -228,6 +228,7 @@
     "displayName": "显示名",
     "displayPlaceholder": "输入显示名",
     "similarTitle": "是否复用已有标签？",
+    "similarNamespaceTitle": "是否复用已有命名空间？",
     "reuse": "复用",
     "createAnyway": "仍然创建新标签",
     "notice": "新建的标签不会与官方或其他用户的标签自动合并。",

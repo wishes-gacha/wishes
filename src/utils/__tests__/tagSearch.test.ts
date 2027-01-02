@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   editDistance,
   filterTagsByQuery,
+  findSimilarNamespaces,
   findSimilarTags,
   normalizeSearchText,
 } from "../tagSearch";
-import type { TagEntity } from "../../types";
+import type { TagEntity, TagNamespace } from "../../types";
 
 function makeTag(
   id: string,
@@ -77,5 +78,27 @@ describe("findSimilarTags", () => {
 
   it("空查询不返回候选", () => {
     expect(findSimilarTags(tags, "   ")).toEqual([]);
+  });
+});
+
+describe("findSimilarNamespaces", () => {
+  const namespaces: TagNamespace[] = [
+    { id: "ns-attr", name: "attribute", display: { "zh-CN": "属性", en: "Attribute" }, origin: "official" },
+    { id: "ns-custom", name: "custom", display: { "zh-CN": "自定义" }, origin: "local" },
+  ];
+
+  it("按显示名匹配已有命名空间", () => {
+    const results = findSimilarNamespaces(namespaces, "属性");
+    expect(results[0].namespace.id).toBe("ns-attr");
+    expect(results.map(result => result.namespace.id)).not.toContain("ns-custom");
+  });
+
+  it("支持英文显示名与技术键匹配", () => {
+    expect(findSimilarNamespaces(namespaces, "custom")[0].namespace.id).toBe("ns-custom");
+    expect(findSimilarNamespaces(namespaces, "Attribute")[0].namespace.id).toBe("ns-attr");
+  });
+
+  it("空查询不返回候选", () => {
+    expect(findSimilarNamespaces(namespaces, "  ")).toEqual([]);
   });
 });

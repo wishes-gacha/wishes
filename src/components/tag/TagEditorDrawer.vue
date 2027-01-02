@@ -306,9 +306,9 @@ watch(
       </div>
 
       <p v-if="showEventHint" class="event-hint">{{ t('tagEditor.eventHint') }}</p>
-      
+
       <h4 class="selected-header">{{ t('tagEditor.selected', { count: modelValue.length }) }}</h4>
-      
+
       <section
         ref="selectedZone"
         class="selected-zone"
@@ -359,7 +359,7 @@ watch(
           {{ t('tagEditor.noMatches') }}
         </p>
 
-        <div v-for="group in availableGroups" :key="group.id">
+        <div v-for="group in availableGroups" :key="group.id" class="ns-group">
           <div class="ns-header">
             <span class="ns-label">{{ group.label }}</span>
             <button
@@ -510,6 +510,18 @@ watch(
   border: 1px dashed #2a3340;
   transition: border-color 0.2s, background 0.2s;
   flex-shrink: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #2a3340 transparent;
+}
+.selected-zone::-webkit-scrollbar {
+  width: 4px;
+}
+.selected-zone::-webkit-scrollbar-thumb {
+  background: #2a3340;
+  border-radius: 4px;
 }
 .selected-zone.drop-active {
   border-color: #007bff;
@@ -567,6 +579,9 @@ watch(
   display: inline-flex;
   gap: 4px;
   margin-left: auto;
+}
+.ns-group + .ns-group {
+  margin-top: 10px;
 }
 .ns-header {
   display: flex;

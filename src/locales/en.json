@@ -228,6 +228,7 @@
     "displayName": "Display Name",
     "displayPlaceholder": "Enter a display name",
     "similarTitle": "Reuse an existing tag?",
+    "similarNamespaceTitle": "Reuse an existing namespace?",
     "reuse": "Reuse",
     "createAnyway": "Create a new tag anyway",
     "notice": "New tags are not merged automatically with official or other users' tags.",

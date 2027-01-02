@@ -5,7 +5,7 @@ import { NSelect } from 'naive-ui';
 import type { SelectOption } from 'naive-ui';
 import type { LocalizedString, TagEntity, TagNamespace } from '../../types';
 import { useTagRegistry } from '../../composables/useTagRegistry';
-import { findSimilarTags } from '../../utils/tagSearch';
+import { findSimilarNamespaces, findSimilarTags } from '../../utils/tagSearch';
 import LocalizedInput from '../common/LocalizedInput.vue';
 
 /** 下拉框中代表“新建命名空间”的哨兵值 (不是合法命名空间技术键). */
@@ -60,8 +60,7 @@ function primaryDisplayText(value: LocalizedString): string {
 }
 
 function namespaceOptionLabel(namespace: TagNamespace): string {
-  const label = namespaceLabel(namespace.id);
-  return label === namespace.name ? namespace.name : `${label}`;
+  return namespaceLabel(namespace.id);
 }
 
 const namespaceOptions = computed<SelectOption[]>(() => [
@@ -90,6 +89,14 @@ const similarTags = computed(() => {
   });
 });
 
+const similarNamespaces = computed(() => {
+  if (!creatingNamespace.value) return [];
+  const query = primaryDisplayText(namespaceDisplay.value);
+  if (!query) return [];
+
+  return findSimilarNamespaces(registry.value.namespaces, query, 5);
+});
+
 const canSubmit = computed(() =>
   Object.keys(cleanedDisplay.value).length > 0
   && namespaceName.value !== null
@@ -97,12 +104,18 @@ const canSubmit = computed(() =>
   && !submitting.value
 );
 
-function originClass(tag: TagEntity): string {
-  return tag.origin === 'official' ? 'origin-official' : 'origin-local';
+function originClass(origin: string): string {
+  return origin === 'official' ? 'origin-official' : 'origin-local';
 }
 
-function originBadge(tag: TagEntity): string {
-  return tag.origin === 'official' ? t('tagEditor.badgeBuiltin') : t('tagEditor.badgeUser');
+function originBadge(origin: string): string {
+  return origin === 'official' ? t('tagEditor.badgeBuiltin') : t('tagEditor.badgeUser');
+}
+
+function reuseNamespace(namespace: TagNamespace) {
+  namespaceName.value = namespace.name;
+  namespaceDisplay.value = {};
+  error.value = '';
 }
 
 watch(
@@ -196,6 +209,25 @@ async function createTag() {
             v-model="namespaceDisplay"
             :placeholder="t('tagCreate.namespaceDisplayPlaceholder')"
           />
+
+          <div v-if="similarNamespaces.length > 0" class="similar-section">
+            <div class="similar-title">{{ t('tagCreate.similarNamespaceTitle') }}</div>
+            <div class="similar-list">
+              <button
+                v-for="item in similarNamespaces"
+                :key="item.namespace.id"
+                type="button"
+                class="similar-item"
+                @click="reuseNamespace(item.namespace)"
+              >
+                <span class="origin-badge" :class="originClass(item.namespace.origin)">
+                  {{ originBadge(item.namespace.origin) }}
+                </span>
+                <span class="similar-label">{{ namespaceLabel(item.namespace.id) }}</span>
+                <span class="reuse-label">{{ t('tagCreate.reuse') }}</span>
+              </button>
+            </div>
+          </div>
         </template>
 
         <label class="field-label">{{ t('tagCreate.displayName') }}</label>
@@ -214,8 +246,8 @@ async function createTag() {
               class="similar-item"
               @click="reuse(item.tag)"
             >
-              <span class="origin-badge" :class="originClass(item.tag)">
-                {{ originBadge(item.tag) }}
+              <span class="origin-badge" :class="originClass(item.tag.origin)">
+                {{ originBadge(item.tag.origin) }}
               </span>
               <span class="similar-label">{{ tagLabelWithNamespace(item.tag.id) }}</span>
               <span class="reuse-label">{{ t('tagCreate.reuse') }}</span>

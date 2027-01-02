@@ -318,6 +318,46 @@ describe("TagCreateDialog", () => {
     wrapper.unmount();
   });
 
+  it("创建新命名空间时可复用相似已有命名空间", async () => {
+    mocks.create.mockResolvedValue({
+      id: "tag-new",
+      namespace: "ns-attr",
+      value: "pyro",
+      display: { "zh-CN": "火" },
+      origin: "local",
+    });
+
+    const wrapper = mountDialog({ show: true, defaultNamespace: "attribute" });
+    await flushPromises();
+
+    await wrapper.find("select.n-select-stub").setValue("__new_namespace__");
+    await nextTick();
+    await wrapper
+      .find('input[placeholder="tagCreate.namespaceDisplayPlaceholder"]')
+      .setValue("属性");
+    await nextTick();
+
+    const similar = wrapper.findAll(".similar-item");
+    expect(similar).toHaveLength(1);
+    expect(similar[0].text()).toContain("属性");
+    await similar[0].trigger("click");
+    await nextTick();
+
+    expect(wrapper.find("select.n-select-stub").element).toHaveProperty("value", "attribute");
+    expect(wrapper.find('input[placeholder="tagCreate.namespaceDisplayPlaceholder"]').exists()).toBe(false);
+
+    await wrapper.find('input[placeholder="tagCreate.displayPlaceholder"]').setValue("火");
+    await nextTick();
+    await wrapper.find(".btn-confirm").trigger("click");
+    await flushPromises();
+
+    expect(mocks.createNamespace).not.toHaveBeenCalled();
+    expect(mocks.create).toHaveBeenCalledWith("attribute", { "zh-CN": "火" });
+    expect(wrapper.emitted("created")?.[0]?.[0]).toMatchObject({ id: "tag-new" });
+
+    wrapper.unmount();
+  });
+
   it("创建新命名空间并创建标签", async () => {
     mocks.createNamespace.mockResolvedValue({
       id: "ns-new",
