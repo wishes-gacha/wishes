@@ -443,7 +443,6 @@ const selectedCardTagClasses = computed(() => {
             :initial-content="editingCard?.content"
             :initial-title="editingCard?.title"
             :initial-tags="editingCard?.tags"
-            :existing-tags="allUsedTags"
             @change="onFormChanged"
           />
         </div>

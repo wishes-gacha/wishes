@@ -201,6 +201,41 @@
   "localizedInput": {
     "panelTitle": "Input Other Languages"
   },
+  "tagEditor": {
+    "title": "Edit Tags",
+    "searchPlaceholder": "Search tags, namespaces or values...",
+    "selected": "Selected Tags ({count})",
+    "selectedEmpty": "No tags selected yet",
+    "available": "Available Tags",
+    "noMatches": "No matching tags",
+    "newTag": "+ New Tag",
+    "addToNamespace": "Create a tag in this namespace",
+    "dragHint": "Drag tags into the selected area, or click to add",
+    "remove": "Remove",
+    "done": "Done",
+    "badgeBuiltin": "Built-in",
+    "badgeUser": "User",
+    "eventHint": "Event tags on a card are only used for description and filtering; wish event groups are still determined by the deck's event groups."
+  },
+  "tagCreate": {
+    "title": "New Tag",
+    "namespace": "Namespace",
+    "namespacePlaceholder": "Select a namespace",
+    "newNamespaceOption": "New namespace…",
+    "namespaceDisplay": "Namespace Display Name",
+    "namespaceDisplayPlaceholder": "Enter the namespace display name",
+    "namespaceNameRequired": "Please enter a namespace display name",
+    "displayName": "Display Name",
+    "displayPlaceholder": "Enter a display name",
+    "similarTitle": "Reuse an existing tag?",
+    "similarNamespaceTitle": "Reuse an existing namespace?",
+    "reuse": "Reuse",
+    "createAnyway": "Create a new tag anyway",
+    "notice": "New tags are not merged automatically with official or other users' tags.",
+    "confirm": "Create",
+    "failed": "Failed to create tag: {error}",
+    "nameRequired": "Please enter a display name"
+  },
   "origin": {
     "official": "official",
     "local": "local",
